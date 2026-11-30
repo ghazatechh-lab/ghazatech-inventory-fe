@@ -25,8 +25,12 @@ export function RackPicker({ branchId, value, onChange, title = "Rack *", disabl
   const racks = React.useMemo(
     () => rowsOf(data).filter(
       (r) => String(r.branch_id ?? r.branch?.id ?? r.branch) === String(branchId)
-    ),
-    [data, branchId]
+    ).sort((a, b) => {
+      const aExisting = allocations.some((entry) => String(entry.rack_id ?? entry.id) === String(a.id));
+      const bExisting = allocations.some((entry) => String(entry.rack_id ?? entry.id) === String(b.id));
+      return Number(bExisting) - Number(aExisting) || String(a.rack_code).localeCompare(String(b.rack_code));
+    }),
+    [data, branchId, allocations]
   );
   React.useEffect(() => {
     if (!value && !isFetching && branchId && racks.length === 1) {
@@ -64,7 +68,7 @@ export function RackPicker({ branchId, value, onChange, title = "Rack *", disabl
         const allocated = allocations.find(a => String(a.id ?? a.rack_id) === String(r.id));
         return <SelectItem key={r.id} value={String(r.id)}>
           {r.rack_code}{r.rack_name ? ` — ${r.rack_name}` : ""}
-          {allocated ? ` (${allocated.quantity} in rack)` : ""}
+          {allocated ? ` — Existing stock: ${allocated.quantity}` : " — Empty rack"}
         </SelectItem>;
       })}</SelectContent>
     </Select>

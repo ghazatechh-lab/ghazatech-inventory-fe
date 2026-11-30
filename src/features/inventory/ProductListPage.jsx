@@ -18,8 +18,6 @@ import {
 } from "lucide-react";
 
 import api, { getApiErrorMessage, unwrap } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
-import { hasPermission } from "@/lib/permissions";
 import { useDebouncedValue } from "@/hooks/useDebounce";
 import { useActiveBranchFilter } from "@/hooks/useActiveBranchFilter";
 import { DataTable } from "@/components/common/DataTable";
@@ -111,18 +109,32 @@ const uniqueCatalogueOptions = (items) => {
 
 export default function ProductListPage() {
   const queryClient = useQueryClient();
-  const { user } = useAuth();
-  const canCreate = hasPermission(user, "inventory.products.create");
-  const canEdit = hasPermission(user, "inventory.products.edit");
-  const canDelete = hasPermission(user, "inventory.products.delete");
-  const canImport = hasPermission(user, "inventory.products.import");
-  const canExport = hasPermission(user, "inventory.products.export");
   const [searchParams, setSearchParams] = useSearchParams();
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [importing, setImporting] = useState(false);
   const [showImportGuide, setShowImportGuide] = useState(false);
+  const [importBranchId, setImportBranchId] = useState("");
   const importInputRef = React.useRef(null);
   const { branchId, isAllBranches } = useActiveBranchFilter();
+  const importBranchesQuery = useQuery({
+    queryKey: ["branches", "product-import-physical"],
+    queryFn: async () => getResults(await api.get("/branches/", { params: { page_size: 500 } })),
+    enabled: showImportGuide,
+  });
+  const physicalImportBranches = useMemo(
+    () => (importBranchesQuery.data || []).filter((item) =>
+      item.is_active !== false && ["VAT", "NON_VAT"].includes(String(item.tax_mode || "").toUpperCase()),
+    ),
+    [importBranchesQuery.data],
+  );
+  React.useEffect(() => {
+    if (!showImportGuide) return;
+    setImportBranchId((current) => {
+      if (physicalImportBranches.some((item) => String(item.id) === String(current))) return current;
+      const preferred = physicalImportBranches.find((item) => String(item.id) === String(branchId));
+      return String(preferred?.id || (physicalImportBranches.length === 1 ? physicalImportBranches[0].id : ""));
+    });
+  }, [branchId, physicalImportBranches, showImportGuide]);
 
   const page = Number(searchParams.get("page") || 1);
   const search = searchParams.get("search") || "";
@@ -298,20 +310,21 @@ export default function ProductListPage() {
   const importProducts = async (file) => {
     if (!file) return;
 
-    if (!branchId) {
-      toast.error("Select a branch before importing products.");
+    if (!importBranchId || !physicalImportBranches.some((b) => String(b.id) === String(importBranchId))) {
+      toast.error("Select a physical VAT or NON-VAT branch in the import dialog.");
       return;
     }
 
     const formData = new FormData();
     formData.append("file", file);
-    formData.append("branch", String(branchId));
+    formData.append("branch", String(importBranchId));
 
     setImporting(true);
 
     try {
       const response = await api.post("/products/import/", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
+        params: { branch: importBranchId },
+        headers: { "X-Branch-ID": String(importBranchId) },
         skipGlobalErrorToast: true,
       });
 
@@ -396,15 +409,6 @@ export default function ProductListPage() {
       },
     },
     {
-      key: "sku",
-      header: "SKU",
-      cell: (product) => (
-        <span className="font-numeric text-slate-300">
-          {product.sku || "—"}
-        </span>
-      ),
-    },
-    {
       key: "brand",
       header: "Brand",
       cell: (product) => getRelatedName(product.brand, product.brand_name),
@@ -476,7 +480,7 @@ export default function ProductListPage() {
             </Link>
           </Button>
 
-          {canEdit && <Button
+          <Button
             asChild
             type="button"
             variant="ghost"
@@ -486,9 +490,9 @@ export default function ProductListPage() {
             <Link to={`${getProductDetailUrl(product, isAllBranches).split("?")[0]}/edit?branch=${encodeURIComponent(product.source_branch_id || product.branch_id || product.branch)}`}>
               <Pencil className="h-4 w-4" />
             </Link>
-          </Button>}
+          </Button>
 
-          {canDelete && <Button
+          <Button
             type="button"
             variant="ghost"
             size="icon"
@@ -498,7 +502,7 @@ export default function ProductListPage() {
             disabled={deleteMutation.isPending}
           >
             <Trash2 className="h-4 w-4" />
-          </Button>}
+          </Button>
           </>
         </div>
       ),
@@ -546,23 +550,19 @@ export default function ProductListPage() {
               }
             />
 
-            {canImport && <Button
+            <Button
               type="button"
               variant="outline"
-              disabled={importing || !branchId}
+              disabled={importing}
               onClick={() => setShowImportGuide(true)}
               className="inline-flex h-12 min-w-[130px] shrink-0 items-center justify-center whitespace-nowrap rounded-xl border-white/30 bg-white/10 px-5 font-semibold text-white hover:bg-white/20 hover:text-white"
-              title={
-                branchId
-                  ? "Import products using the Excel template"
-                  : "Select a branch before importing"
-              }
+              title="Import products into a selected physical branch"
             >
               <Upload className="mr-2 h-4 w-4" />
               {importing ? "Importing..." : "Import"}
-            </Button>}
+            </Button>
 
-            {canExport && <Button
+            <Button
               type="button"
               variant="outline"
               onClick={exportProducts}
@@ -570,9 +570,9 @@ export default function ProductListPage() {
             >
               <Download className="mr-2 h-4 w-4" />
               Export
-            </Button>}
+            </Button>
 
-            {canCreate && <Button
+            <Button
               asChild
               className="inline-flex h-12 min-w-[176px] shrink-0 items-center justify-center whitespace-nowrap rounded-xl bg-amber-400 px-5 font-bold text-slate-950 shadow-lg hover:bg-amber-300"
               data-testid="new-product-btn"
@@ -581,7 +581,7 @@ export default function ProductListPage() {
                 <Plus className="mr-2 h-4 w-4" />
                 Add product
               </Link>
-            </Button>}
+            </Button>
           </div>
         </div>
       </section>
@@ -609,7 +609,21 @@ export default function ProductListPage() {
             </div>
             <div className="space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
               <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-100">
-                <strong>Branch:</strong> {branchId ? `Selected branch #${branchId}` : "Select a physical branch before importing."} Products and stock are imported into this branch only.
+                <label htmlFor="product-import-branch" className="mb-2 block font-semibold">Import into physical branch</label>
+                <select
+                  id="product-import-branch"
+                  value={importBranchId}
+                  onChange={(event) => setImportBranchId(event.target.value)}
+                  disabled={importing || importBranchesQuery.isLoading}
+                  className="h-11 w-full rounded-lg border border-blue-200 bg-white px-3 text-slate-900 dark:border-blue-500/30 dark:bg-slate-900 dark:text-white"
+                >
+                  <option value="">Select a VAT or NON-VAT branch</option>
+                  {physicalImportBranches.map((item) => (
+                    <option key={item.id} value={item.id}>{item.branch_name} ({item.branch_code})</option>
+                  ))}
+                </select>
+                {importBranchesQuery.isError && <p className="mt-2">Unable to load branches. Please reopen the dialog.</p>}
+                <p className="mt-2">Products and stock will be imported into this branch only.</p>
               </div>
               <ol className="list-decimal space-y-3 pl-5 text-sm leading-6">
                 <li><strong>Download the Excel template</strong> below. Keep its column names and the Products sheet unchanged.</li>
@@ -632,7 +646,7 @@ export default function ProductListPage() {
             </div>
             <div className="flex flex-col-reverse gap-3 border-t px-5 py-4 sm:flex-row sm:items-center sm:justify-end sm:px-6">
               <Button type="button" variant="outline" disabled={importing} onClick={() => setShowImportGuide(false)}>Cancel</Button>
-              <Button type="button" disabled={importing || !branchId} onClick={() => importInputRef.current?.click()}>
+              <Button type="button" disabled={importing || !importBranchId} onClick={() => importInputRef.current?.click()}>
                 <Upload className="mr-2 h-4 w-4" />{importing ? "Importing..." : "Choose Excel file"}
               </Button>
             </div>
@@ -784,6 +798,7 @@ export default function ProductListPage() {
 
         <DataTable
           columns={columns}
+          showAuditColumns={false}
           data={productData.results}
           isLoading={
             productsQuery.isLoading ||

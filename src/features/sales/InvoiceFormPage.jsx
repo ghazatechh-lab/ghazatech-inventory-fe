@@ -1300,7 +1300,7 @@ export default function InvoiceFormPage() {
 
         <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           <div className="relative">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex min-h-10 items-center justify-between gap-3">
               <Label>Customer *</Label>
 
               <InlineCustomerDialog
@@ -1398,7 +1398,9 @@ export default function InvoiceFormPage() {
           </div>
 
           <div>
-            <Label>Invoice #</Label>
+            <div className="flex min-h-10 items-center">
+              <Label>Invoice #</Label>
+            </div>
 
             <Input
               value={form.invoice_number || "Auto-generated"}
@@ -1410,7 +1412,9 @@ export default function InvoiceFormPage() {
 
           {!historicalMode ? (
             <div>
-              <Label>Customer PO # (Optional)</Label>
+              <div className="flex min-h-10 items-center">
+                <Label>Customer PO # (Optional)</Label>
+              </div>
 
               <Input
                 value={form.customer_po_number}
@@ -1423,7 +1427,9 @@ export default function InvoiceFormPage() {
             </div>
           ) : (
             <div>
-              <Label>Original Invoice Reference</Label>
+              <div className="flex min-h-10 items-center">
+                <Label>Original Invoice Reference</Label>
+              </div>
 
               <Input
                 value={form.historical_reference}

@@ -9,6 +9,7 @@ import {
   RefreshCcw,
   Send,
   Trash2,
+  Download,
   Warehouse,
   X,
 } from "lucide-react";
@@ -16,6 +17,7 @@ import { toast } from "sonner";
 
 import api, { getApiErrorMessage, unwrap } from "@/lib/api";
 import { RackPicker } from "@/components/inventory/RackPicker";
+import { downloadStockTransferNote } from "./stockTransferNotePdf";
 import { useAuth } from "@/lib/auth";
 import { useActiveBranchFilter } from "@/hooks/useActiveBranchFilter";
 import { LoadingState, EmptyState } from "@/components/common/States";
@@ -142,6 +144,13 @@ export default function TransferDetailPage() {
 
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [destinationRacks, setDestinationRacks] = React.useState({});
+  const { data: existingDestinationRacks = {} } = useQuery({
+    queryKey: ["transfer-existing-destination-racks", id, activeBranchId],
+    queryFn: async () => unwrap(await api.get(`/transfers/${id}/destination-racks/`)),
+    enabled: Boolean(id),
+    retry: false,
+  });
+
 
   const isAdmin =
     Boolean(user?.is_superuser) ||
@@ -246,6 +255,16 @@ export default function TransferDetailPage() {
         return;
       }
       await api.post(`/transfers/${id}/${path}/`, payload, actionConfig);
+      // Download the receiving invoice only after the server has confirmed the receipt. Fetch the
+      // authoritative saved transfer instead of using stale UI quantities.
+      if (path === "receive") {
+        try {
+          const updated = unwrap(await api.get(`/transfers/${id}/`, actionConfig));
+          downloadStockTransferNote(updated, { receipt: true });
+        } catch (documentError) {
+          toast.error("Transfer received, but the invoice could not download. Use Download Receiving Invoice.");
+        }
+      }
 
       await Promise.all([
         refetch(),
@@ -293,7 +312,7 @@ export default function TransferDetailPage() {
   return (
     <div
       data-stock-module="stock-transfer-detail"
-      data-transfer-detail-version="receive-rack-only-v2"
+      data-transfer-detail-version="receive-rack-invoice-v3"
       className="stock-module-page stock-workspace w-full space-y-5 pb-10"
     >
       <UpdatedByMeta record={transfer} />
@@ -359,6 +378,14 @@ export default function TransferDetailPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={transfer.status} />
+            {["DISPATCHED", "IN_TRANSIT", "RECEIVED"].includes(status) ? (
+              <Button type="button" variant="outline" onClick={() => {
+                try { downloadStockTransferNote(transfer, { receipt: status === "RECEIVED" }); }
+                catch (error) { toast.error(error.message || "Unable to download transfer note."); }
+              }}>
+                <Download className="mr-2 h-4 w-4" /> {status === "RECEIVED" ? "Download Receiving Invoice" : "Download Transfer Note"}
+              </Button>
+            ) : null}
 
             {status === "REQUESTED" && isAdmin ? (
               <Button
@@ -399,9 +426,21 @@ export default function TransferDetailPage() {
                         {item.dispatched_quantity || item.requested_quantity}{" "}
                         units
                       </p>
+                      {Array.isArray(existingDestinationRacks[String(item.id)]) &&
+                      existingDestinationRacks[String(item.id)].length > 0 ? (
+                        <div className="mb-3 rounded-md border border-blue-200 bg-blue-50 p-2 text-xs text-blue-900">
+                          <span className="font-semibold">Existing racks for this item: </span>
+                          {existingDestinationRacks[String(item.id)].map((rack) =>
+                            `${rack.rack_code}${rack.rack_name ? ` (${rack.rack_name})` : ""}: ${rack.quantity} units`
+                          ).join(" · ")}
+                        </div>
+                      ) : (
+                        <p className="mb-2 text-xs text-muted-foreground">This item has no existing destination rack allocation. Select a rack or create a new one.</p>
+                      )}
                       <RackPicker
                         branchId={destinationBranchId}
-                        title="Receive into rack *"
+                        allocations={existingDestinationRacks[String(item.id)] || []}
+                        title="Receiving rack (existing or new) *"
                         value={
                           destinationRacks[item.id] ||
                           (item.destination_rack_id

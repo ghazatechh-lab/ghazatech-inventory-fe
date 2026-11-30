@@ -112,7 +112,6 @@ export default function ProductDetailPage() {
 
   return (
     <div className="w-full space-y-6 pb-10">
-      <UpdatedByMeta record={product} />
       <section className="relative overflow-hidden rounded-3xl border border-slate-200/20 bg-gradient-to-r from-[#082a4a] via-[#0d4678] to-[#2e7197] text-white shadow-xl">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(37,99,235,0.14),transparent_36%),radial-gradient(circle_at_bottom_left,rgba(6,182,212,0.08),transparent_32%)]" />
         <div className="relative flex flex-col gap-6 px-6 py-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
@@ -137,11 +136,7 @@ export default function ProductDetailPage() {
               >
                 {product.product_name}
               </h1>
-              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-500 dark:text-slate-400">
-                <span className="inline-flex items-center gap-1.5">
-                  <Barcode className="h-4 w-4" />
-                  {product.sku || "No SKU"}
-                </span>
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-100/80">
                 <span className="inline-flex items-center gap-1.5">
                   <Building2 className="h-4 w-4" />
                   {product.branch_name || "No branch"}
@@ -268,10 +263,17 @@ export default function ProductDetailPage() {
               value={product.condition}
             />
             <DetailItem
-              icon={Barcode}
-              label="Barcode"
+              icon={Tag}
+              label="SKU"
               value={product.sku}
             />
+            {product.barcode && (
+              <DetailItem
+                icon={Barcode}
+                label="Barcode"
+                value={product.barcode}
+              />
+            )}
             {product.sku && (
               <div className="md:col-span-2 lg:col-span-3">
                 <ProductBarcode value={product.sku} productName={product.product_name || product.name} price={product.selling_price ?? product.retail_price ?? product.price} />
@@ -289,6 +291,10 @@ export default function ProductDetailPage() {
                     : `VAT (5%) ${product.vat_inclusive ? "inclusive" : "exclusive"}`
               }
             />
+          </div>
+          <div className="border-t border-slate-200 px-6 py-5 dark:border-white/10">
+            <h3 className="mb-3 text-sm font-bold text-slate-900 dark:text-white">Record history</h3>
+            <UpdatedByMeta record={product} />
           </div>
           {(product.compatible_models || product.description) && (
             <div className="grid gap-4 border-t border-slate-200 p-6 dark:border-white/10 md:grid-cols-2">

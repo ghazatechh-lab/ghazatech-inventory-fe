@@ -321,6 +321,7 @@ function SortIcon({ column, ascending, descending }) {
  */
 export function DataTable({
   columns,
+  showAuditColumns = true,
   data = [],
   isLoading,
   page = 1,
@@ -343,6 +344,7 @@ export function DataTable({
   // records without an authenticated actor stay explicitly unidentified.
   const displayColumns = React.useMemo(() => {
     const next = [...columns];
+    if (!showAuditColumns) return next;
     const actorColumns = [
       ["added_by_display", "Added By", "added_by_name", "created_by", "added_by"],
       ["updated_by_display", "Updated By", "updated_by_name", "updated_by"],
@@ -371,7 +373,7 @@ export function DataTable({
       });
     }
     return next;
-  }, [columns]);
+  }, [columns, showAuditColumns]);
 
   const ordering = searchParams.get("ordering") || "";
 
