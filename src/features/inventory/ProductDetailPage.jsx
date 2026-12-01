@@ -260,8 +260,9 @@ export default function ProductDetailPage() {
             <DetailItem
               icon={ShieldCheck}
               label="Condition"
-              value={product.condition}
+              value={({ NEW: "New", USED: "Used", REFURBISHED: "Refurbished" })[product.condition] || product.condition}
             />
+            <DetailItem icon={ShieldCheck} label="Added By" value={product.created_by_username || "Not recorded"} />
             <DetailItem
               icon={Tag}
               label="SKU"

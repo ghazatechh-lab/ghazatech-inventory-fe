@@ -1,8 +1,9 @@
-﻿import React from "react";
+import React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Controller, useForm } from "react-hook-form";
 import {
   ChevronDown,
+  Download,
   Clock3,
   FilterX,
   MinusCircle,
@@ -510,6 +511,8 @@ export default function StockAdjustmentPage() {
   const [pendingAdjustment, setPendingAdjustment] = React.useState(null);
 
   const [historyType, setHistoryType] = React.useState("__all__");
+  const [historyPageSize, setHistoryPageSize] = React.useState(12);
+  const [exportingHistory, setExportingHistory] = React.useState(false);
 
   const [editOpen, setEditOpen] = React.useState(false);
   const [editingAdjustment, setEditingAdjustment] = React.useState(null);
@@ -617,8 +620,9 @@ export default function StockAdjustmentPage() {
     () => ({
       ...branchParams,
       adjustment_type: historyType !== "__all__" ? historyType : undefined,
+      page_size: historyPageSize,
     }),
-    [branchParams, historyType],
+    [branchParams, historyType, historyPageSize],
   );
 
   const {
@@ -928,6 +932,55 @@ export default function StockAdjustmentPage() {
     setAdjustmentPage(1);
   };
 
+  // Export all matching records, not merely the currently displayed page.
+  // Each page is requested through the existing, permission-checked tenant API.
+  const exportAdjustmentHistory = async () => {
+    if (exportingHistory) return;
+    setExportingHistory(true);
+    try {
+      const rows = [];
+      for (let pageNumber = 1; ; pageNumber += 1) {
+        const payload = unwrap(await api.get("/inventory/adjustments/", {
+          params: { ...adjustmentListParams, page: pageNumber, page_size: 500 },
+        }));
+        const batch = normalizeList(payload);
+        rows.push(...batch);
+        if (!batch.length || rows.length >= Number(payload?.count ?? rows.length) || batch.length < 500) break;
+      }
+      if (!rows.length) {
+        toast.info("No stock adjustments to export for these filters.");
+        return;
+      }
+      const headers = ["Adjustment No", "Date", "Branch", "Product", "SKU", "Variant", "Type", "Quantity", "Signed Quantity", "Reason", "Remarks", "Status"];
+      const values = rows.map((item) => [
+        item.adjustment_number, item.adjusted_at || item.created_at, item.branch_code || item.branch_name,
+        item.product_name, item.sku, item.variant_label, item.adjustment_type, item.quantity,
+        getSignedQuantity(item), item.reason, item.remarks, item.status,
+      ]);
+      const quote = (value) => {
+        const text = String(value ?? "");
+        // Prevent spreadsheet formula injection from free-text reason/remarks.
+        const safe = /^[\s]*[=+@-]/.test(text) && !/^-?\d+(\.\d+)?$/.test(text.trim()) ? `'${text}` : text;
+        return `"${safe.replace(/"/g, '""')}"`;
+      };
+      const csv = [headers, ...values].map((row) => row.map(quote).join(",")).join("\r\n");
+      const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `stock_adjustments_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      toast.success(`Exported ${rows.length} stock adjustments.`);
+    } catch (error) {
+      toast.error(getApiErrorDetails(error)?.message || "Could not export stock adjustments.");
+    } finally {
+      setExportingHistory(false);
+    }
+  };
+
   const hasHistoryFilters = historyType !== "__all__";
 
   const adjustmentColumns = [
@@ -1070,6 +1123,17 @@ export default function StockAdjustmentPage() {
               </p>
             </div>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={exportAdjustmentHistory}
+            disabled={exportingHistory || adjustmentQuery.isLoading}
+            className="border-sky-200/40 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+          >
+            <Download className="mr-2 h-4 w-4" />
+            {exportingHistory ? "Exporting..." : "Export CSV"}
+          </Button>
           <Button
             type="button"
             variant="outline"
@@ -1082,8 +1146,24 @@ export default function StockAdjustmentPage() {
             />
             Refresh
           </Button>
+          </div>
         </div>
       </section>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950/70">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Matching adjustments</p>
+          <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{Number(adjustmentPayload.count ?? 0).toLocaleString()}</p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950/70">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Current branch scope</p>
+          <p className="mt-1 truncate text-base font-semibold text-slate-900 dark:text-white">{selectedHistoryBranchLabel}</p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950/70">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">History filter</p>
+          <p className="mt-1 text-base font-semibold text-slate-900 dark:text-white">{historyType === "ADD" ? "Increase" : historyType === "DEDUCT" ? "Decrease" : "All adjustments"}</p>
+        </div>
+      </div>
 
       <div className="flex items-start gap-2 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-700 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-300">
         <Warehouse className="mt-0.5 h-4 w-4 shrink-0" />
@@ -1375,7 +1455,12 @@ export default function StockAdjustmentPage() {
               data={adjustments}
               isLoading={adjustmentQuery.isLoading}
               page={adjustmentPage}
-              pageSize={12}
+              pageSize={historyPageSize}
+              pageSizeOptions={[12, 20, 50, 100]}
+              onPageSizeChange={(size) => {
+                setHistoryPageSize(size);
+                setAdjustmentPage(1);
+              }}
               total={Number(adjustmentPayload.count ?? adjustments.length ?? 0)}
               onPageChange={setAdjustmentPage}
               emptyTitle="No adjustments found"

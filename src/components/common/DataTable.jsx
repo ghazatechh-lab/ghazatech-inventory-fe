@@ -335,7 +335,7 @@ export function DataTable({
   testId = "data-table",
   error = null,
   onRetry,
-  pageSizeOptions = [12, 20, 50],
+  pageSizeOptions = [12, 20, 50, 100],
   onPageSizeChange,
 }) {
   const [searchParams, setSearchParams] = useSearchParams();

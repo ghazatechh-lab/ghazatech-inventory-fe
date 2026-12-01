@@ -1,0 +1,28 @@
+/* Force high-contrast download action in the stock-transfer gradient hero. */
+html body button.ghaza-transfer-receipt-download,
+html.light body button.ghaza-transfer-receipt-download,
+html.dark body button.ghaza-transfer-receipt-download,
+html body button.ghaza-transfer-receipt-download:hover,
+html.light body button.ghaza-transfer-receipt-download:hover,
+html.dark body button.ghaza-transfer-receipt-download:hover {
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  background: rgba(255, 255, 255, 0.12) !important;
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
+}
+html body button.ghaza-transfer-receipt-download:hover,
+html.light body button.ghaza-transfer-receipt-download:hover,
+html.dark body button.ghaza-transfer-receipt-download:hover {
+  background: rgba(255, 255, 255, 0.23) !important;
+}
+html body button.ghaza-transfer-receipt-download *,
+html.light body button.ghaza-transfer-receipt-download *,
+html.dark body button.ghaza-transfer-receipt-download * {
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  stroke: #fff !important;
+}
+html body button.ghaza-transfer-receipt-download:focus-visible {
+  outline: 2px solid #fff !important;
+  outline-offset: 3px;
+}

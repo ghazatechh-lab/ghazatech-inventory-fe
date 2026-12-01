@@ -136,7 +136,9 @@ export default function ProductListPage() {
     });
   }, [branchId, physicalImportBranches, showImportGuide]);
 
-  const page = Number(searchParams.get("page") || 1);
+  const page = Math.max(1, Number(searchParams.get("page") || 1));
+  const pageSize = [12, 20, 50, 100].includes(Number(searchParams.get("page_size")))
+    ? Number(searchParams.get("page_size")) : 12;
   const search = searchParams.get("search") || "";
   const brand = searchParams.get("brand") || "";
   const category = searchParams.get("category") || "";
@@ -205,6 +207,7 @@ export default function ProductListPage() {
       "products",
       isAllBranches ? "all-branches" : branchId,
       page,
+      pageSize,
       debouncedSearch,
       brand,
       category,
@@ -214,7 +217,7 @@ export default function ProductListPage() {
         await api.get("/products/", {
           params: {
             page: isAllBranches ? undefined : page,
-            page_size: isAllBranches ? 1000 : 12,
+            page_size: isAllBranches ? 1000 : pageSize,
             search: debouncedSearch || undefined,
             ...catalogueFilterParams,
             branch: branchId || undefined,
@@ -255,12 +258,12 @@ export default function ProductListPage() {
     if (!isAllBranches) {
       return { results: products, count: data?.count ?? products.length };
     }
-    const start = (page - 1) * 12;
+    const start = (page - 1) * pageSize;
     return {
-      results: products.slice(start, start + 12),
+      results: products.slice(start, start + pageSize),
       count: data?.count ?? products.length,
     };
-  }, [productsQuery.data, isAllBranches, page]);
+  }, [productsQuery.data, isAllBranches, page, pageSize]);
 
   const productSummary = useMemo(() => {
     const rows = productData.results || [];
@@ -423,6 +426,20 @@ export default function ProductListPage() {
       key: "branch",
       header: "Branch",
       cell: (product) => product.branch_code || product.branch_name || "—",
+    },
+    {
+      key: "condition",
+      header: "Condition",
+      cell: (product) => (
+        <span className="inline-flex rounded-full border border-slate-300 bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-800 dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
+          {({ NEW: "New", USED: "Used", REFURBISHED: "Refurbished" })[product.condition] || product.condition || "—"}
+        </span>
+      ),
+    },
+    {
+      key: "created_by_username",
+      header: "Added By",
+      cell: (product) => product.created_by_username || "—",
     },
     {
       key: "available_qty",
@@ -805,6 +822,15 @@ export default function ProductListPage() {
             (isAllBranches && allBranchStockQuery.isLoading)
           }
           page={page}
+          pageSize={pageSize}
+          pageSizeOptions={[12, 20, 50, 100]}
+          onPageSizeChange={(size) => {
+            const next = new URLSearchParams(searchParams);
+            next.set("page_size", String(size));
+            next.set("page", "1");
+            filterParamsRef.current = next;
+            setSearchParams(next);
+          }}
           total={productData.count}
           onPageChange={(nextPage) => updateParam("page", nextPage)}
         />
