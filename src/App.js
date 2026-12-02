@@ -49,6 +49,7 @@ import LowStockPage from "@/features/inventory/LowStockPage";
 import StockAgingPage from "@/features/inventory/StockAgingPage";
 import StockMovementsPage from "@/features/inventory/StockMovementsPage";
 import StockAdjustmentPage from "@/features/inventory/StockAdjustmentPage";
+import StockAdjustmentFormPage from "@/features/inventory/StockAdjustmentFormPage";
 
 /* -------------------------------------------------------------------------- */
 /* Customers                                                                  */
@@ -396,6 +397,11 @@ export default function App() {
               <Route
                 path="/inventory/adjustments"
                 element={<StockAdjustmentPage />}
+              />
+
+              <Route
+                path="/inventory/adjustments/new"
+                element={<StockAdjustmentFormPage />}
               />
 
               {/* Customers */}

@@ -56,21 +56,20 @@ export default function EmployeeListPage() {
   const branchScope = usePhysicalBranchScope();
   const { branchId, listParams: branchParams, isCombined } = branchScope;
 
-  const { query, q, setQ, page, setPage } = useListQuery(
+  const { query, q, setQ, pageSize, setPageSize } = useListQuery(
     "employees",
     "/hrms/employees/",
     branchParams,
   );
 
-  const previousBranchId = React.useRef(branchId);
+  // useListQuery includes the active branch and filters in its query key.
+  // Changing either resets the infinite query to the first backend page.
   const data = React.useMemo(() => normalizePayload(query.data), [query.data]);
-
-  React.useEffect(() => {
-    if (previousBranchId.current !== branchId) {
-      previousBranchId.current = branchId;
-      setPage(1);
+  const loadNextPage = React.useCallback(() => {
+    if (query.hasNextPage && !query.isFetchingNextPage && !query.isFetching) {
+      query.fetchNextPage();
     }
-  }, [branchId, setPage]);
+  }, [query.hasNextPage, query.isFetchingNextPage, query.isFetching, query.fetchNextPage]);
 
   const columns = React.useMemo(() => {
     const baseColumns = [
@@ -177,20 +176,6 @@ export default function EmployeeListPage() {
     return baseColumns;
   }, [isCombined]);
 
-  const handlePageChange = React.useCallback(
-    (nextPage) => {
-      const parsedPage = Number(nextPage);
-
-      if (
-        Number.isFinite(parsedPage) &&
-        parsedPage >= 1 &&
-        parsedPage !== page
-      ) {
-        setPage(parsedPage);
-      }
-    },
-    [page, setPage],
-  );
 
   return (
     <div className="hrms-module-page hrms-workspace w-full space-y-5 pb-10">
@@ -234,10 +219,16 @@ export default function EmployeeListPage() {
       <DataTable
         columns={columns}
         data={data.results}
-        isLoading={query.isLoading || query.isFetching}
-        page={page}
+        isLoading={query.isPending && data.results.length === 0}
+        pageSize={pageSize}
+        onPageSizeChange={setPageSize}
         total={data.count}
-        onPageChange={handlePageChange}
+        infiniteScroll
+        hasMore={Boolean(query.hasNextPage)}
+        isLoadingMore={query.isFetchingNextPage}
+        onLoadMore={loadNextPage}
+        error={query.isError ? query.error : null}
+        onRetry={() => query.refetch()}
         emptyTitle={
           isCombined
             ? "No employees found"

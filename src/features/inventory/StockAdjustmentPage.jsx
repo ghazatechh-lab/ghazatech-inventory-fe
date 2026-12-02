@@ -1,7 +1,10 @@
 import React from "react";
+import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Controller, useForm } from "react-hook-form";
 import {
+  ArrowLeft,
+  Plus,
   ChevronDown,
   Download,
   Clock3,
@@ -22,6 +25,7 @@ import api, { getApiErrorDetails, unwrap } from "@/lib/api";
 import { RackPicker } from "@/components/inventory/RackPicker";
 import { useListQuery, DataTable } from "@/hooks/useListQuery";
 import { useActiveBranchFilter } from "@/hooks/useActiveBranchFilter";
+import "./stock-adjustment-list-standard.css";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -501,7 +505,9 @@ function AdjustmentFields({
   );
 }
 
-export default function StockAdjustmentPage() {
+export default function StockAdjustmentPage({ mode = "list" }) {
+  const isCreatePage = mode === "create";
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { branchId, branchParams } = useActiveBranchFilter();
 
@@ -556,7 +562,7 @@ export default function StockAdjustmentPage() {
           },
         }),
       ),
-    enabled: Boolean(selectedBranchId),
+    enabled: isCreatePage && Boolean(selectedBranchId),
   });
 
   const { data: stockResponse } = useQuery({
@@ -576,7 +582,7 @@ export default function StockAdjustmentPage() {
           },
         }),
       ),
-    enabled: Boolean(selectedBranchId && selectedProductId),
+    enabled: isCreatePage && Boolean(selectedBranchId && selectedProductId),
     staleTime: 0,
   });
 
@@ -732,6 +738,7 @@ export default function StockAdjustmentPage() {
       await refreshInventory();
       toast.success("Stock adjusted successfully.");
       reset(emptyAdjustment(branchId));
+      navigate("/inventory/adjustments");
     },
     onError: (error) => {
       const details = getApiErrorDetails(error);
@@ -1089,7 +1096,7 @@ export default function StockAdjustmentPage() {
   return (
     <div
       data-stock-module="stock-adjustments"
-      className="stock-module-page stock-workspace w-full space-y-5 pb-10"
+      className="stock-module-page stock-workspace stock-adjustment-standard w-full space-y-5 pb-10"
     >
       <section className="relative overflow-hidden rounded-[28px] border border-slate-200/20 bg-gradient-to-r from-[#082a4a] via-[#0d4678] to-[#2e7197] px-6 py-7 text-white shadow-xl sm:px-8 sm:py-9">
         <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-sky-400/20 blur-3xl" />
@@ -1112,82 +1119,91 @@ export default function StockAdjustmentPage() {
                   textShadow: "0 2px 12px rgba(0,0,0,.28)",
                 }}
               >
-                Stock Adjustments
+                {isCreatePage ? "New Stock Adjustment" : "Stock Adjustments"}
               </h1>
               <p
                 className="mt-2 max-w-2xl text-sm leading-6"
                 style={{ color: "#f1f5f9" }}
               >
-                Manual inventory corrections for {selectedHistoryBranchLabel}.
-                Branch scope follows the global branch filter.
+                {isCreatePage
+                  ? `Record a rack-specific stock correction for ${selectedHistoryBranchLabel}.`
+                  : `View and manage inventory corrections for ${selectedHistoryBranchLabel}.`}
               </p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={exportAdjustmentHistory}
-            disabled={exportingHistory || adjustmentQuery.isLoading}
-            className="border-sky-200/40 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-          >
-            <Download className="mr-2 h-4 w-4" />
-            {exportingHistory ? "Exporting..." : "Export CSV"}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={adjustmentQuery.isFetching}
-            onClick={() => adjustmentQuery.refetch()}
-            className="border-amber-300 bg-amber-400 text-slate-950 hover:bg-amber-300 hover:text-slate-950"
-          >
-            <RefreshCcw
-              className={`mr-2 h-4 w-4 ${adjustmentQuery.isFetching ? "animate-spin" : ""}`}
-            />
-            Refresh
-          </Button>
+            {isCreatePage ? (
+              <Button type="button" variant="outline" onClick={() => navigate("/inventory/adjustments")}
+                className="border-sky-100/50 bg-white/10 !text-white hover:bg-white/20 hover:!text-white">
+                <ArrowLeft className="mr-2 h-4 w-4" /> Back to Adjustments
+              </Button>
+            ) : (
+              <>
+                <Button type="button" variant="outline" onClick={exportAdjustmentHistory}
+                  disabled={exportingHistory || adjustmentQuery.isLoading}
+                  className="border-sky-100/50 bg-white/10 !text-white hover:bg-white/20 hover:!text-white">
+                  <Download className="mr-2 h-4 w-4" /> {exportingHistory ? "Exporting..." : "Export CSV"}
+                </Button>
+                <Button type="button" variant="outline" disabled={adjustmentQuery.isFetching}
+                  onClick={() => adjustmentQuery.refetch()}
+                  className="border-amber-300 bg-amber-400 !text-slate-950 hover:bg-amber-300 hover:!text-slate-950">
+                  <RefreshCcw className={`mr-2 h-4 w-4 ${adjustmentQuery.isFetching ? "animate-spin" : ""}`} /> Refresh
+                </Button>
+                <Button type="button" onClick={() => navigate("/inventory/adjustments/new")}
+                  className="bg-amber-400 !text-slate-950 hover:bg-amber-300 hover:!text-slate-950">
+                  <Plus className="mr-2 h-4 w-4" /> Add New Adjustment
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </section>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950/70">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Matching adjustments</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{Number(adjustmentPayload.count ?? 0).toLocaleString()}</p>
+      {!isCreatePage && (
+        <div className="stock-adjustment-summary" aria-label="Adjustment overview">
+          <div className="stock-adjustment-summary-card">
+            <span className="stock-adjustment-summary-label">Matching adjustments</span>
+            <strong className="stock-adjustment-summary-count">
+              {Number(adjustmentPayload.count ?? adjustments.length ?? 0).toLocaleString()}
+            </strong>
+            <span className="stock-adjustment-summary-description">Records in the current selection</span>
+          </div>
+          <div className="stock-adjustment-summary-card">
+            <span className="stock-adjustment-summary-label">Current branch scope</span>
+            <strong className="stock-adjustment-summary-value" title={selectedHistoryBranchLabel}>
+              {selectedHistoryBranchLabel}
+            </strong>
+            <span className="stock-adjustment-summary-description">Controlled by the global branch selector</span>
+          </div>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950/70">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Current branch scope</p>
-          <p className="mt-1 truncate text-base font-semibold text-slate-900 dark:text-white">{selectedHistoryBranchLabel}</p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950/70">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">History filter</p>
-          <p className="mt-1 text-base font-semibold text-slate-900 dark:text-white">{historyType === "ADD" ? "Increase" : historyType === "DEDUCT" ? "Decrease" : "All adjustments"}</p>
-        </div>
-      </div>
+      )}
 
-      <div className="flex items-start gap-2 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-700 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-300">
+      {isCreatePage && <div className="flex items-start gap-2 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-700 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-300">
         <Warehouse className="mt-0.5 h-4 w-4 shrink-0" />
         <p>
           Every adjustment creates a stock movement and immediately recalculates
           branch inventory.
         </p>
-      </div>
+      </div>}
 
-      <div className="grid items-start gap-6 xl:grid-cols-[420px_minmax(0,1fr)]">
-        <form
+      <div className="w-full">
+        {isCreatePage && <form
           onSubmit={handleSubmit(submit)}
-          className="stock-operation-form overflow-hidden rounded-2xl border bg-card shadow-sm"
+          className="stock-operation-form w-full min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-slate-950/70"
         >
-          <div className="border-b bg-muted/30 px-5 py-4">
-            <h2 className="font-semibold text-foreground">New adjustment</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Example: system stock is 100 but physical stock is 98, so deduct
-              2.
+          <div className="border-b border-slate-200 bg-slate-50/70 px-5 py-5 dark:border-white/10 dark:bg-white/[0.025] sm:px-7">
+            <h2 className="text-lg font-bold text-foreground">Adjustment information</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Select the product and receiving rack, then enter the stock correction details.
             </p>
           </div>
 
-          <div className="space-y-5 p-5">
-            <div className="space-y-5">
+          <div className="grid items-start gap-5 p-5 lg:grid-cols-2 lg:gap-6 lg:p-7">
+            <section className="min-w-0 space-y-5 rounded-xl border border-slate-200 bg-slate-50/40 p-4 dark:border-white/10 dark:bg-white/[0.025] sm:p-6">
+              <div className="border-b border-slate-200 pb-3 dark:border-white/10">
+                <h3 className="text-base font-bold text-foreground">Product &amp; rack</h3>
+                <p className="mt-1 text-xs text-muted-foreground">Choose the product, variant and rack in the active branch.</p>
+              </div>
               <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-700 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-300">
                 <Warehouse className="mr-2 inline h-4 w-4" />
                 Branch is automatically selected from the global branch filter.
@@ -1297,44 +1313,13 @@ export default function StockAdjustmentPage() {
                   </div>
                 </div>
               )}
-              <div>
-                <Label>Quantity *</Label>
-                <Input
-                  type="number"
-                  min="1"
-                  step="1"
-                  className="mt-2"
-                  {...register("quantity", {
-                    required: "Quantity is required.",
-                    min: {
-                      value: 1,
-                      message: "Quantity must be greater than zero.",
-                    },
-                  })}
-                />
-                {errors.quantity && (
-                  <p className="mt-1 text-xs text-red-500">
-                    {errors.quantity.message}
-                  </p>
-                )}
-              </div>
+            </section>
 
-              <div>
-                <Label>Reason *</Label>
-                <Input
-                  className="mt-2"
-                  placeholder="Stock count correction"
-                  {...register("reason", {
-                    required: "Reason is required.",
-                  })}
-                />
-                {errors.reason && (
-                  <p className="mt-1 text-xs text-red-500">
-                    {errors.reason.message}
-                  </p>
-                )}
+            <section className="min-w-0 space-y-5 rounded-xl border border-slate-200 bg-slate-50/40 p-4 dark:border-white/10 dark:bg-white/[0.025] sm:p-6">
+              <div className="border-b border-slate-200 pb-3 dark:border-white/10">
+                <h3 className="text-base font-bold text-foreground">Adjustment details</h3>
+                <p className="mt-1 text-xs text-muted-foreground">Choose whether to increase or decrease stock and add a reason.</p>
               </div>
-            </div>
 
             <div>
               <Label>Adjustment Type *</Label>
@@ -1377,6 +1362,44 @@ export default function StockAdjustmentPage() {
               />
             </div>
 
+              <div>
+                <Label>Quantity *</Label>
+                <Input
+                  type="number"
+                  min="1"
+                  step="1"
+                  className="mt-2"
+                  {...register("quantity", {
+                    required: "Quantity is required.",
+                    min: {
+                      value: 1,
+                      message: "Quantity must be greater than zero.",
+                    },
+                  })}
+                />
+                {errors.quantity && (
+                  <p className="mt-1 text-xs text-red-500">
+                    {errors.quantity.message}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <Label>Reason *</Label>
+                <Input
+                  className="mt-2"
+                  placeholder="Stock count correction"
+                  {...register("reason", {
+                    required: "Reason is required.",
+                  })}
+                />
+                {errors.reason && (
+                  <p className="mt-1 text-xs text-red-500">
+                    {errors.reason.message}
+                  </p>
+                )}
+              </div>
+
             <div>
               <Label>Remarks</Label>
               <Textarea
@@ -1385,71 +1408,67 @@ export default function StockAdjustmentPage() {
                 {...register("remarks")}
               />
             </div>
+            </section>
           </div>
 
-          <div className="border-t border-white/10 bg-white/[0.02] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/70 px-5 py-4 dark:border-white/10 dark:bg-white/[0.025] sm:px-7">
+            <p className="text-xs text-muted-foreground">Please verify the selected rack and quantity before confirming.</p>
+            <div className="flex flex-wrap items-center gap-3">
+            <Button type="button" variant="outline" onClick={() => navigate("/inventory/adjustments")}>Cancel</Button>
             <Button
               type="submit"
               disabled={isSubmitting || createMutation.isPending}
-              className="w-full bg-amber-400 text-slate-950 hover:bg-amber-300"
+              className="bg-amber-400 text-slate-950 hover:bg-amber-300"
             >
               {createMutation.isPending ? "Applying..." : "Review Adjustment"}
             </Button>
-          </div>
-        </form>
-
-        <section className="stock-adjustment-history min-w-0 self-start overflow-hidden rounded-2xl border bg-card shadow-sm">
-          <div className="relative z-10 border-b bg-card px-5 py-4">
-            <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-              <div>
-                <h2 className="font-semibold text-foreground">
-                  Recent adjustments
-                </h2>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Filter adjustment history by branch and adjustment type.
-                </p>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2 xl:w-[460px]">
-                <div>
-                  <Label>Adjustment Type</Label>
-                  <Select
-                    value={historyType}
-                    onValueChange={(value) => {
-                      setHistoryType(value);
-                      setAdjustmentPage(1);
-                    }}
-                  >
-                    <SelectTrigger className="mt-2">
-                      <SelectValue />
-                    </SelectTrigger>
-
-                    <SelectContent>
-                      <SelectItem value="__all__">All adjustments</SelectItem>
-                      <SelectItem value="ADD">Increase</SelectItem>
-                      <SelectItem value="DEDUCT">Decrease</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
             </div>
+          </div>
+        </form>}
 
-            {hasHistoryFilters ? (
-              <div className="mt-4">
+        {!isCreatePage && <section className="stock-adjustment-history min-w-0 overflow-hidden rounded-2xl border bg-card shadow-sm">
+          <div className="stock-adjustment-history-toolbar">
+            <div className="stock-adjustment-history-heading">
+              <h2 className="text-base font-bold text-foreground">Adjustment History</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Review stock corrections by branch and adjustment type.
+              </p>
+            </div>
+            <div className="stock-adjustment-history-controls">
+              <div className="stock-adjustment-filter-field">
+                <Label htmlFor="stock-adjustment-type-filter">Adjustment type</Label>
+                <Select
+                  value={historyType}
+                  onValueChange={(value) => {
+                    setHistoryType(value);
+                    setAdjustmentPage(1);
+                  }}
+                >
+                  <SelectTrigger id="stock-adjustment-type-filter" aria-label="Filter by adjustment type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">All adjustments</SelectItem>
+                    <SelectItem value="ADD">Increase</SelectItem>
+                    <SelectItem value="DEDUCT">Decrease</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {hasHistoryFilters ? (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
+                  className="stock-adjustment-clear-filter"
                   onClick={clearHistoryFilters}
                 >
-                  <FilterX className="mr-2 h-4 w-4" />
-                  Clear History Filters
+                  <FilterX className="mr-2 h-4 w-4" /> Clear filters
                 </Button>
-              </div>
-            ) : null}
+              ) : null}
+            </div>
           </div>
 
-          <div className="relative z-0 min-w-0 overflow-x-auto bg-card pt-1">
+          <div className="stock-adjustment-table-container relative z-0 min-w-0 bg-card">
             <DataTable
               columns={adjustmentColumns}
               data={adjustments}
@@ -1467,10 +1486,10 @@ export default function StockAdjustmentPage() {
               emptyDescription="Stock adjustments will appear here."
             />
           </div>
-        </section>
+        </section>}
       </div>
 
-      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+      <Dialog open={isCreatePage && confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent className="border-white/10 bg-slate-950 sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Confirm Stock Adjustment</DialogTitle>
@@ -1526,7 +1545,7 @@ export default function StockAdjustmentPage() {
       </Dialog>
 
       <Dialog
-        open={editOpen}
+        open={!isCreatePage && editOpen}
         onOpenChange={(open) => {
           if (!updateMutation.isPending) setEditOpen(open);
         }}

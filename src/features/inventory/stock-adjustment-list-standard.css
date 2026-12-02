@@ -1,0 +1,131 @@
+/* Scoped listing design — does not affect other Inventory or HRMS screens. */
+.stock-adjustment-standard .stock-adjustment-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+.stock-adjustment-standard .stock-adjustment-summary-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: 108px;
+  padding: 20px 24px;
+  border: 1px solid #dbe4f0;
+  border-radius: 16px;
+  background: hsl(var(--card));
+  box-shadow: 0 4px 14px rgba(16, 37, 63, 0.04);
+}
+.stock-adjustment-standard .stock-adjustment-summary-label {
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .045em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+.stock-adjustment-standard .stock-adjustment-summary-count {
+  margin-top: 7px;
+  color: hsl(var(--foreground));
+  font-size: 28px;
+  font-weight: 750;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.stock-adjustment-standard .stock-adjustment-summary-value {
+  overflow: hidden;
+  margin-top: 9px;
+  color: hsl(var(--foreground));
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stock-adjustment-standard .stock-adjustment-summary-description {
+  margin-top: 6px;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  line-height: 1.5;
+}
+.stock-adjustment-standard .stock-adjustment-history-toolbar {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  padding: 20px 24px;
+  border-bottom: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+}
+.stock-adjustment-standard .stock-adjustment-history-heading {
+  min-width: 0;
+  flex: 1 1 270px;
+}
+.stock-adjustment-standard .stock-adjustment-history-controls {
+  display: flex;
+  align-items: end;
+  flex: 0 1 auto;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.stock-adjustment-standard .stock-adjustment-filter-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 210px;
+  gap: 8px;
+}
+.stock-adjustment-standard .stock-adjustment-filter-field > label {
+  display: block;
+  margin: 0;
+  color: hsl(var(--foreground));
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.stock-adjustment-standard .stock-adjustment-filter-field button[role="combobox"] {
+  width: 100%;
+  min-height: 42px;
+  margin: 0;
+}
+.stock-adjustment-standard .stock-adjustment-clear-filter {
+  min-height: 42px;
+  margin: 0;
+}
+.stock-adjustment-standard .stock-adjustment-table-container .ghaza-data-table {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.stock-adjustment-standard .stock-adjustment-table-container table {
+  min-width: 1020px;
+}
+.stock-adjustment-standard .stock-adjustment-table-container th,
+.stock-adjustment-standard .stock-adjustment-table-container td {
+  padding-block: 14px;
+  vertical-align: middle;
+}
+.stock-adjustment-standard .stock-adjustment-table-container td {
+  font-size: 13px;
+}
+.dark .stock-adjustment-standard .stock-adjustment-summary-card {
+  border-color: rgba(255,255,255,.12);
+  box-shadow: none;
+}
+@media (max-width: 700px) {
+  .stock-adjustment-standard .stock-adjustment-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stock-adjustment-standard .stock-adjustment-summary-card {
+    min-height: 94px;
+    padding: 16px;
+  }
+  .stock-adjustment-standard .stock-adjustment-history-toolbar {
+    padding: 16px;
+  }
+  .stock-adjustment-standard .stock-adjustment-history-controls,
+  .stock-adjustment-standard .stock-adjustment-filter-field {
+    width: 100%;
+  }
+}

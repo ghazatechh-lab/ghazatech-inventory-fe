@@ -1,0 +1,41 @@
+/* Salary History standard layout — scoped; no other HRMS or payroll forms are changed. */
+.hrms-module-page .payroll-salary-history { overflow: hidden; }
+.hrms-module-page .payroll-salary-history__filters { align-items: end; }
+.hrms-module-page .payroll-salary-history__filters > div { min-width: 0; }
+.hrms-module-page .payroll-salary-history__filters label {
+  display: block; min-height: 20px; margin: 0; line-height: 20px;
+  color: hsl(var(--foreground));
+}
+.hrms-module-page .payroll-salary-history__filters :is(input,button[role="combobox"]) {
+  min-height: 44px; max-height: 44px; box-sizing: border-box;
+}
+.hrms-module-page .payroll-salary-history__filters input[type="search"] { height: 44px; }
+.hrms-module-page .payroll-salary-history__toolbar {
+  min-height: 64px; align-items: center; position: relative;
+}
+/* Override the generic .hrms-module-page label { display:inline-block } rule. */
+.hrms-module-page label.payroll-salary-history__select-all {
+  display: inline-flex !important; align-items: center !important;
+  column-gap: 12px !important; margin: 0 !important;
+  min-height: 36px; line-height: 20px; width: auto;
+}
+.hrms-module-page .payroll-salary-history__select-all input[type="checkbox"] {
+  display: inline-block; flex: 0 0 18px; width: 18px; height: 18px;
+  margin: 0; vertical-align: middle;
+}
+.hrms-module-page .payroll-salary-history__select-label { display: inline-block; margin: 0; }
+.hrms-module-page .payroll-salary-history__table-scroll {
+  width: 100%; overscroll-behavior-x: contain; scrollbar-width: thin;
+}
+.hrms-module-page .payroll-salary-history__table { table-layout: fixed; }
+.hrms-module-page .payroll-salary-history__table thead th {
+  height: 48px; vertical-align: middle; font-weight: 650;
+  background-color: hsl(var(--muted) / .36); border-bottom: 1px solid hsl(var(--border));
+}
+.hrms-module-page .payroll-salary-history__table tbody td { vertical-align: middle; }
+.hrms-module-page .payroll-salary-history__footer { min-height: 62px; }
+@media (max-width: 639px) {
+  .hrms-module-page .payroll-salary-history__toolbar { align-items: stretch; }
+  .hrms-module-page .payroll-salary-history__filters { padding: 16px; }
+  .hrms-module-page .payroll-salary-history__footer { align-items: stretch; }
+}
