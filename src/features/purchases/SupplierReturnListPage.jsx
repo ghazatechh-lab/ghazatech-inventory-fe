@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { Link } from "react-router-dom";
 import {
   AlertCircle,
@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/select";
 import { CurrencyText, DateText } from "@/components/common/CurrencyText";
 import { StatusBadge } from "@/components/common/StatusBadge";
+import { InfiniteScrollTrigger } from "@/components/common/InfiniteScrollTrigger";
 import { usePurchaseBranchScope } from "@/features/purchases/usePurchaseBranchScope";
 import { useSupplierUrlFilter } from "@/hooks/useSupplierUrlFilter";
 import { normalizeApiResponse, rowsFromPayload } from "./purchaseUi";
