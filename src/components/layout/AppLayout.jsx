@@ -1,5 +1,6 @@
 import "@/styles/inventory-alignment-fix.css";
 import React from "react";
+import { useIsFetching } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 import { Outlet } from "react-router-dom";
 
@@ -18,6 +19,17 @@ const getInitialSidebarState = () => {
     return false;
   }
 };
+
+function PageNetworkLoadingIndicator() {
+  const fetching = useIsFetching();
+  // A subtle progress line works for native tables and custom list layouts.
+  // Do not hide populated rows during refreshes.
+  return fetching > 0 ? (
+    <div role="status" aria-label="Loading updated records" className="pointer-events-none absolute bottom-0 left-0 right-0 z-30 h-1 overflow-hidden bg-sky-100 dark:bg-sky-950">
+      <div className="h-full w-1/3 animate-pulse rounded-full bg-sky-500" />
+    </div>
+  ) : null;
+}
 
 export function AppLayout() {
   const [collapsed, setCollapsed] = React.useState(getInitialSidebarState);
@@ -56,6 +68,7 @@ export function AppLayout() {
       <div className="app-content-shell flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden transition-[width,margin] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]">
         <div className="relative z-20 shrink-0">
           <Header onOpenMobileSidebar={() => setMobileOpen(true)} />
+          <PageNetworkLoadingIndicator />
         </div>
 
         {/* Only this section scrolls. The sidebar and header remain visible. */}

@@ -110,7 +110,7 @@ export default function POSPage() {
   const productInputRefs = React.useRef({});
   const [productMenuRect, setProductMenuRect] = React.useState(null);
 
-  const { query, q, setQ, page, setPage } = useListQuery(
+  const { query, q, setQ, page, setPage, pageSize, setPageSize} = useListQuery(
     "pos-sales",
     "/sales/pos/",
     listBranchParams,
@@ -749,9 +749,9 @@ export default function POSPage() {
           data={payload.results || []}
           isLoading={query.isLoading}
           page={page}
-          pageSize={12}
+          pageSize={pageSize}
           total={payload.count || 0}
-          onPageChange={setPage}
+          infiniteScroll hasMore={query.hasNextPage} onLoadMore={query.fetchNextPage} isLoadingMore={query.isFetchingNextPage} onPageSizeChange={setPageSize}
           emptyTitle="No POS sales"
           emptyDescription="Complete the first direct sale."
         />

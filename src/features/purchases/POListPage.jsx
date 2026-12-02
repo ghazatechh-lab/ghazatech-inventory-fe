@@ -46,7 +46,7 @@ function SummaryCard({ label, children, accent = false }) {
 export default function POListPage() {
   const { listBranchParams: branchParams } = usePurchaseBranchScope();
 
-  const { query, q, setQ, page, setPage, getFilter, setFilter } = useListQuery(
+  const { query, q, setQ, page, setPage, getFilter, setFilter, pageSize, setPageSize} = useListQuery(
     "purchase-orders",
     "/purchases/orders/",
     branchParams,
@@ -313,9 +313,9 @@ export default function POListPage() {
         data={rows}
         isLoading={query.isLoading}
         page={page}
-        pageSize={12}
+        pageSize={pageSize}
         total={payload.count || 0}
-        onPageChange={setPage}
+        infiniteScroll hasMore={query.hasNextPage} onLoadMore={query.fetchNextPage} isLoadingMore={query.isFetchingNextPage} onPageSizeChange={setPageSize}
         emptyTitle="No purchase orders"
         emptyDescription="Create the first purchase order or change the filters."
       />

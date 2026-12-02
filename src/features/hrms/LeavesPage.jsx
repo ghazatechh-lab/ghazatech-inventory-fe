@@ -316,7 +316,7 @@ export default function LeavesPage() {
         isLoading={query.isLoading}
         page={page}
         total={data.count || 0}
-        onPageChange={setPage}
+        infiniteScroll hasMore={query.hasNextPage} onLoadMore={query.fetchNextPage} isLoadingMore={query.isFetchingNextPage}
       />
 
       {open && (

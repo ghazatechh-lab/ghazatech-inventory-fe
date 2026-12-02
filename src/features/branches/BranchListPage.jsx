@@ -118,7 +118,7 @@ export default function BranchListPage() {
           isLoading={query.isLoading}
           page={page}
           total={data.count}
-          onPageChange={setPage}
+          infiniteScroll hasMore={query.hasNextPage} onLoadMore={query.fetchNextPage} isLoadingMore={query.isFetchingNextPage}
           emptyTitle="No branches"
           emptyDescription="Create a branch to start managing locations and operations."
         />

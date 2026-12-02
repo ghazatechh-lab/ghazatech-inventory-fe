@@ -17,7 +17,7 @@ import { MetricCard } from "@/components/sales/MetricCard";
 export default function SalesOrderListPage() {
   const { listBranchParams: branchParams } = useSalesBranchScope();
 
-  const { query, q, setQ, page, setPage } = useListQuery(
+  const { query, q, setQ, page, setPage, pageSize, setPageSize} = useListQuery(
     "sales-orders",
     "/sales/orders/",
     branchParams,
@@ -211,9 +211,9 @@ export default function SalesOrderListPage() {
           data={rows}
           isLoading={query.isLoading}
           page={page}
-          pageSize={12}
+          pageSize={pageSize}
           total={payload.count || 0}
-          onPageChange={setPage}
+          infiniteScroll hasMore={query.hasNextPage} onLoadMore={query.fetchNextPage} isLoadingMore={query.isFetchingNextPage} onPageSizeChange={setPageSize}
           emptyTitle="No sales orders"
           emptyDescription="Create a sales order or convert an accepted quotation."
         />

@@ -1384,7 +1384,7 @@ export default function VendorCreditsPage() {
               page={page}
               pageSize={12}
               total={payload.count || 0}
-              onPageChange={setPage}
+              infiniteScroll hasMore={query.hasNextPage} onLoadMore={query.fetchNextPage} isLoadingMore={query.isFetchingNextPage}
               emptyTitle="No vendor credits"
               emptyDescription="Create a vendor credit for a supplier return, overbilling, price adjustment, or freight adjustment."
             />

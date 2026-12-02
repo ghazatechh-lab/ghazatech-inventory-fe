@@ -90,7 +90,7 @@ export default function PriceListsPage() {
   const [typeFilter, setTypeFilter] = React.useState("ALL");
   const [statusFilter, setStatusFilter] = React.useState("ALL");
 
-  const { query, q, setQ, page, setPage } = useListQuery(
+  const { query, q, setQ, page, setPage, pageSize, setPageSize} = useListQuery(
     "price-lists",
     "/sales/price-lists/",
     listBranchParams,
@@ -367,9 +367,9 @@ export default function PriceListsPage() {
           data={filteredRows}
           isLoading={query.isLoading}
           page={page}
-          pageSize={12}
+          pageSize={pageSize}
           total={filteredRows.length}
-          onPageChange={setPage}
+          infiniteScroll hasMore={query.hasNextPage} onLoadMore={query.fetchNextPage} isLoadingMore={query.isFetchingNextPage} onPageSizeChange={setPageSize}
         />
       </section>
 

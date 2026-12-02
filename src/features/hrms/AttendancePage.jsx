@@ -189,7 +189,7 @@ export default function AttendancePage() {
           isLoading={query.isLoading}
           page={page}
           total={data.count || 0}
-          onPageChange={setPage}
+          infiniteScroll hasMore={query.hasNextPage} onLoadMore={query.fetchNextPage} isLoadingMore={query.isFetchingNextPage}
           emptyTitle="No attendance records"
           emptyDescription="No attendance records were found for the current filters."
         />

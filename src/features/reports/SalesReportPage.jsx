@@ -91,7 +91,7 @@ export default function SalesReportsPage() {
 
   const [form, setForm] = React.useState(() => createForm(branchId));
 
-  const { query, q, setQ, page, setPage } = useListQuery(
+  const { query, q, setQ, page, setPage, pageSize, setPageSize} = useListQuery(
     "sales-reports",
     "/sales/reports/",
     branchParams,
@@ -487,9 +487,9 @@ export default function SalesReportsPage() {
           data={payload.results || []}
           isLoading={query.isLoading}
           page={page}
-          pageSize={12}
+          pageSize={pageSize}
           total={payload.count || 0}
-          onPageChange={setPage}
+          infiniteScroll hasMore={query.hasNextPage} onLoadMore={query.fetchNextPage} isLoadingMore={query.isFetchingNextPage} onPageSizeChange={setPageSize}
           emptyTitle="No Sales Reports"
           emptyDescription="Generate a report to track sales performance."
         />

@@ -421,7 +421,7 @@ export default function PurchaseExpensesPage() {
         page={page}
         pageSize={12}
         total={total}
-        onPageChange={setPage}
+        infiniteScroll hasMore={query.hasNextPage} onLoadMore={query.fetchNextPage} isLoadingMore={query.isFetchingNextPage}
         emptyTitle="No purchase expenses"
         emptyDescription="Log the first operating expense."
       />

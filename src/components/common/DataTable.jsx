@@ -1,5 +1,6 @@
 import React from "react";
 import { useSearchParams } from "react-router-dom";
+import { useIsFetching } from "@tanstack/react-query";
 import {
   ArrowDown01,
   ArrowDown10,
@@ -337,8 +338,33 @@ export function DataTable({
   onRetry,
   pageSizeOptions = [12, 20, 50, 100],
   onPageSizeChange,
+  infiniteScroll = false,
+  hasMore = false,
+  onLoadMore,
+  isLoadingMore = false,
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const [localVisibleCount, setLocalVisibleCount] = React.useState(DEFAULT_LIST_PAGE_SIZE);
+  const loadMoreRef = React.useRef(null);
+  const loadMoreLock = React.useRef(false);
+  const fetchingCount = useIsFetching();
+  // Listings without an explicit loading prop still show skeletons on initial load.
+  // Explicit props take precedence, so unrelated background fetches cannot hide rows.
+  const loading = typeof isLoading === "boolean"
+    ? isLoading
+    : fetchingCount > 0 && (!Array.isArray(data) || data.length === 0);
+  const selectedLocalPageSize = Number(searchParams.get("page_size"));
+  const effectivePageSize = !onPageChange && [12, 20, 50, 100].includes(selectedLocalPageSize)
+    ? selectedLocalPageSize
+    : Math.max(1, Number(pageSize) || DEFAULT_LIST_PAGE_SIZE);
+  const changePageSize = onPageSizeChange || (!onPageChange
+    ? (size) => {
+        const next = new URLSearchParams(searchParams);
+        next.set("page_size", String(size));
+        next.set("page", "1");
+        setSearchParams(next);
+      }
+    : undefined);
 
   // Cross-module actor fields supplied by the API audit middleware. Historical
   // records without an authenticated actor stay explicitly unidentified.
@@ -377,7 +403,8 @@ export function DataTable({
 
   const ordering = searchParams.get("ordering") || "";
 
-  const isServerPaginated = typeof onPageChange === "function";
+  const isServerPaginated = typeof onPageChange === "function" || infiniteScroll;
+  const scrollMode = infiniteScroll || !onPageChange;
 
   const currentPage = Math.max(1, Number(page) || 1);
 
@@ -454,7 +481,30 @@ export function DataTable({
     ? Number(total) || 0
     : sortedData.length;
 
-  const totalPages = Math.max(1, Math.ceil(effectiveTotal / pageSize));
+  const totalPages = Math.max(1, Math.ceil(effectiveTotal / effectivePageSize));
+  React.useEffect(() => {
+    setLocalVisibleCount(effectivePageSize);
+  }, [effectivePageSize, ordering]);
+
+  // IntersectionObserver responds to the scrolling document, with no window scroll listener.
+  React.useEffect(() => {
+    if (!scrollMode || loading || isLoadingMore) return;
+    const node = loadMoreRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting || loadMoreLock.current) return;
+      if (infiniteScroll) {
+        if (!hasMore || typeof onLoadMore !== "function") return;
+        loadMoreLock.current = true;
+        onLoadMore();
+      } else {
+        setLocalVisibleCount((count) => Math.min(effectiveTotal, count + effectivePageSize));
+      }
+    }, { rootMargin: "280px 0px" });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [scrollMode, infiniteScroll, hasMore, loading, isLoadingMore, onLoadMore, effectiveTotal, effectivePageSize, localVisibleCount]);
+  React.useEffect(() => { if (!isLoadingMore) loadMoreLock.current = false; }, [isLoadingMore]);
 
   const safePage = Math.min(currentPage, totalPages);
 
@@ -463,10 +513,10 @@ export function DataTable({
       return sortedData;
     }
 
-    const start = (safePage - 1) * pageSize;
-
-    return sortedData.slice(start, start + pageSize);
-  }, [isServerPaginated, sortedData, safePage, pageSize]);
+    if (scrollMode) return sortedData.slice(0, localVisibleCount);
+    const start = (safePage - 1) * effectivePageSize;
+    return sortedData.slice(start, start + effectivePageSize);
+  }, [isServerPaginated, sortedData, safePage, effectivePageSize, scrollMode, localVisibleCount]);
 
   const changePage = (nextPage) => {
     const resolvedPage = Math.max(1, Math.min(nextPage, totalPages));
@@ -483,12 +533,17 @@ export function DataTable({
     setSearchParams(next);
   };
 
-  const firstVisible = effectiveTotal ? (safePage - 1) * pageSize + 1 : 0;
-
-  const lastVisible = Math.min(safePage * pageSize, effectiveTotal);
+  const firstVisible = effectiveTotal ? (scrollMode ? 1 : (safePage - 1) * effectivePageSize + 1) : 0;
+  const lastVisible = scrollMode ? Math.min(visibleData.length, effectiveTotal) : Math.min(safePage * effectivePageSize, effectiveTotal);
 
   return (
-    <div className="card-surface ghaza-data-table overflow-hidden" data-testid={testId}>
+    <div className="card-surface ghaza-data-table overflow-hidden" data-testid={testId} aria-busy={loading}>
+      {loading ? (
+        <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-2 text-xs font-medium text-slate-500 dark:border-white/10 dark:text-slate-300" role="status" aria-live="polite">
+          <span className="h-3 w-3 animate-spin rounded-full border-2 border-blue-500 border-t-transparent" />
+          Loading records…
+        </div>
+      ) : null}
       <div className="ghaza-table-scroll w-full overflow-x-auto">
         <Table className="w-full min-w-max table-auto">
           <TableHeader>
@@ -563,8 +618,8 @@ export function DataTable({
           </TableHeader>
 
           <TableBody>
-            {isLoading ? (
-              Array.from({ length: Math.min(pageSize, 5) }, (_, skeletonIndex) => (
+            {loading ? (
+              Array.from({ length: Math.min(effectivePageSize, 5) }, (_, skeletonIndex) => (
                 <TableRow key={`loading-${skeletonIndex}`} aria-hidden="true">
                   {displayColumns.map((column, columnIndex) => (
                     <TableCell key={`${column.key}-${columnIndex}`}>
@@ -630,33 +685,38 @@ export function DataTable({
         </Table>
       </div>
 
+      {scrollMode && (infiniteScroll ? hasMore : localVisibleCount < effectiveTotal) ? (
+        <div ref={loadMoreRef} role="status" aria-live="polite" className="flex justify-center border-t border-slate-200 py-4 text-xs text-slate-500 dark:border-white/10 dark:text-slate-300">
+          {isLoadingMore ? <span className="inline-flex items-center gap-2"><span className="h-4 w-4 animate-spin rounded-full border-2 border-blue-500 border-t-transparent" /> Loading more records…</span> : "Scroll down to load more"}
+        </div>
+      ) : null}
       <div className="ghaza-table-footer flex flex-col gap-3 border-t border-slate-200 px-4 py-3 text-xs text-slate-600 dark:border-white/10 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
         <div>
           Showing {firstVisible}
           {"\u2013"}
           {lastVisible} of {effectiveTotal}
-          {typeof onPageSizeChange === "function" ? (
+          {typeof changePageSize === "function" ? (
             <label className="ml-3 inline-flex items-center gap-2">
               <span>Rows per page</span>
               <select
                 aria-label="Rows per page"
                 className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                value={pageSize}
-                onChange={(event) => onPageSizeChange(Number(event.target.value))}
+                value={effectivePageSize}
+                onChange={(event) => changePageSize(Number(event.target.value))}
               >
-                {[...new Set([...pageSizeOptions, pageSize])].sort((a, b) => a - b).map((size) => (
+                {[...new Set([...pageSizeOptions, effectivePageSize])].sort((a, b) => a - b).map((size) => (
                   <option key={size} value={size}>{size}</option>
                 ))}
               </select>
             </label>
           ) : (
             <span className="ml-2 text-slate-500 dark:text-slate-400">
-              {"\u00B7"} {pageSize} entries per page
+              {"\u00B7"} {effectivePageSize} entries per page
             </span>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1">
+        {!scrollMode ? <div className="flex flex-wrap items-center gap-1">
           <Button
             type="button"
             variant="ghost"
@@ -721,7 +781,7 @@ export function DataTable({
           >
             <ChevronsRight className="h-4 w-4" />
           </Button>
-        </div>
+        </div> : <span>{lastVisible} loaded{lastVisible >= effectiveTotal ? " · All records loaded" : " · Scroll for more"}</span>}
       </div>
     </div>
   );

@@ -75,7 +75,7 @@ export default function InvoiceListPage() {
   const { listBranchParams: branchParams } = useSalesBranchScope();
   const [selectedInvoices, setSelectedInvoices] = React.useState({});
 
-  const { query, q, setQ, page, setPage } = useListQuery(
+  const { query, q, setQ, page, setPage, pageSize, setPageSize} = useListQuery(
     "sales-invoices",
     "/sales/invoices/",
     branchParams,
@@ -640,9 +640,9 @@ export default function InvoiceListPage() {
           data={rows}
           isLoading={query.isLoading}
           page={page}
-          pageSize={12}
+          pageSize={pageSize}
           total={payload.count || 0}
-          onPageChange={setPage}
+          infiniteScroll hasMore={query.hasNextPage} onLoadMore={query.fetchNextPage} isLoadingMore={query.isFetchingNextPage} onPageSizeChange={setPageSize}
           emptyTitle="No invoices"
           emptyDescription="Create a new invoice or add a previous invoice for accounting history."
         />

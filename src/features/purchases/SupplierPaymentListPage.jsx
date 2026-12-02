@@ -1,7 +1,7 @@
 ﻿import React from "react";
 import { Link } from "react-router-dom";
 import { AlertCircle, Download, FilterX, Plus, RefreshCcw } from "lucide-react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 
 import api, { unwrap } from "@/lib/api";
 import { PageHeader } from "./PurchasePageHeader";
@@ -46,7 +46,7 @@ const downloadCsv = (filename, headers, rows) => {
   URL.revokeObjectURL(url);
 };
 
-const PAGE_SIZE = 12;
+const DEFAULT_PAGE_SIZE = 12;
 
 const normalizeList = (value) => {
   if (Array.isArray(value)) return value;
@@ -57,6 +57,7 @@ const normalizeList = (value) => {
 };
 
 export default function SupplierPaymentListPage() {
+  const [PAGE_SIZE, setPageSize] = React.useState(DEFAULT_PAGE_SIZE);
   const { listBranchParams: branchParams } = usePurchaseBranchScope();
 
   const { supplierId, supplierParams, setSupplierId, clearSupplierFilter } =
@@ -113,7 +114,7 @@ export default function SupplierPaymentListPage() {
     () => ({
       ...branchParams,
       ...supplierParams,
-      page,
+      page: 1,
       page_size: PAGE_SIZE,
       ...(debouncedSearch
         ? {
@@ -121,37 +122,37 @@ export default function SupplierPaymentListPage() {
           }
         : {}),
     }),
-    [branchParams, supplierParams, page, debouncedSearch],
+    [branchParams, supplierParams, page, debouncedSearch, PAGE_SIZE],
   );
 
-  const query = useQuery({
+  const query = useInfiniteQuery({
     queryKey: ["/purchases/supplier-payments/", params],
 
-    queryFn: async () => {
+    queryFn: async ({ pageParam }) => {
       const response = await api.get("/purchases/supplier-payments/", {
-        params,
+        params: { ...params, page: pageParam },
         skipGlobalErrorToast: true,
       });
 
       return normalizeApiResponse(response);
     },
 
-    placeholderData: keepPreviousData,
+    initialPageParam: 1,
+    getNextPageParam: (last, pages) => {
+      const items = rowsFromPayload(last);
+      const loaded = pages.reduce((count, item) => count + rowsFromPayload(item).length, 0);
+      return items.length && (last?.next || Number(last?.count || last?.total) > loaded) ? pages.length + 1 : undefined;
+    },
     staleTime: 0,
     retry: false,
     refetchOnMount: "always",
   });
 
-  const payload = query.data || {};
-  const rows = rowsFromPayload(payload);
+  const payload = query.data?.pages?.[0] || {};
+  const rows = (query.data?.pages || []).flatMap(rowsFromPayload);
   const total = Number(payload.count || payload.total || rows.length);
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
-  React.useEffect(() => {
-    if (page > totalPages) {
-      setPage(totalPages);
-    }
-  }, [page, totalPages]);
 
   const exportRows = () => {
     downloadCsv(
@@ -263,7 +264,17 @@ export default function SupplierPaymentListPage() {
 
   return (
     <div className="purchase-module-page purchase-workspace space-y-6">
-      <PageHeader
+      
+      <div className="mb-3 flex justify-end">
+        <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+          Rows per page
+          <select aria-label="Rows per page" value={PAGE_SIZE}
+            onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }}
+            className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+            {[12, 20, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
+          </select>
+        </label>
+      </div><PageHeader
         showSourceFilter
         title="Supplier Payments"
         subtitle="Track supplier payments, allocations, payment methods, and supporting files."
@@ -436,39 +447,13 @@ export default function SupplierPaymentListPage() {
           </table>
         </div>
 
-        <div className="flex items-center justify-between border-t p-4">
-          <p className="text-sm text-muted-foreground">
-            Showing {rows.length} of {total}
-          </p>
-
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => setPage((value) => Math.max(1, value - 1))}
-            >
-              Previous
-            </Button>
-
-            <span className="text-sm">
-              Page {page} of {totalPages}
-            </span>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={page >= totalPages}
-              onClick={() =>
-                setPage((value) => Math.min(totalPages, value + 1))
-              }
-            >
-              Next
-            </Button>
-          </div>
-        </div>
+        <InfiniteScrollTrigger
+          hasMore={query.hasNextPage}
+          isFetchingMore={query.isFetchingNextPage}
+          fetchMore={query.fetchNextPage}
+          loaded={rows.length}
+          total={total}
+        />
       </div>
     </div>
   );

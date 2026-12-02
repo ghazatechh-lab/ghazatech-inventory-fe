@@ -345,7 +345,7 @@ export default function RackListPage() {
             page={page}
             pageSize={12}
             total={payload.count || 0}
-            onPageChange={setPage}
+            infiniteScroll hasMore={query.hasNextPage} onLoadMore={query.fetchNextPage} isLoadingMore={query.isFetchingNextPage}
             emptyTitle="No racks found"
             emptyDescription={
               selectedBranchId

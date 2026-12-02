@@ -136,7 +136,7 @@ export default function AuditLogsPage() {
           isLoading={query.isLoading}
           page={page}
           total={data.count || 0}
-          onPageChange={setPage}
+          infiniteScroll hasMore={query.hasNextPage} onLoadMore={query.fetchNextPage} isLoadingMore={query.isFetchingNextPage}
           emptyTitle="No audit logs found"
           emptyDescription="No administrative activity matches the current search."
         />

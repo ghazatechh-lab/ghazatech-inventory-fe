@@ -63,7 +63,7 @@ function MetricCard({
 export default function TransferListPage() {
   const { branchId, branchParams } = useActiveBranchFilter();
 
-  const { query, page, setPage, q, setQ } = useListQuery(
+  const { query, page, setPage, q, setQ, pageSize, setPageSize} = useListQuery(
     "transfers",
     "/transfers/",
     branchParams,
@@ -364,9 +364,9 @@ export default function TransferListPage() {
           data={rows}
           isLoading={query.isLoading}
           page={page}
-          pageSize={12}
+          pageSize={pageSize}
           total={payload.count || 0}
-          onPageChange={setPage}
+          infiniteScroll hasMore={query.hasNextPage} onLoadMore={query.fetchNextPage} isLoadingMore={query.isFetchingNextPage} onPageSizeChange={setPageSize}
           emptyTitle="No stock transfers found"
           emptyDescription="Create a transfer to move inventory between branches."
         />

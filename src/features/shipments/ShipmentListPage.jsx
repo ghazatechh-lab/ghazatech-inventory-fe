@@ -13,9 +13,10 @@ import {
   Search,
   Truck,
 } from "lucide-react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 
 import api from "@/lib/api";
+import { InfiniteScrollTrigger } from "@/components/common/InfiniteScrollTrigger";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CurrencyText, DateText } from "@/components/common/CurrencyText";
@@ -24,7 +25,7 @@ import { ListingRowActions } from "@/components/common/ListingRowActions";
 import { usePurchaseBranchScope } from "@/features/purchases/usePurchaseBranchScope";
 import { PageHeader } from "@/features/purchases/PurchasePageHeader";
 
-const PAGE_SIZE = 12;
+const DEFAULT_PAGE_SIZE = 12;
 
 function normalizePayload(value) {
   let current = value;
@@ -126,6 +127,7 @@ function ShipmentSummaryCard({
 }
 
 export default function ShipmentListPage() {
+  const [PAGE_SIZE, setPageSize] = React.useState(DEFAULT_PAGE_SIZE);
   const {
     branchId,
     listBranchParams: branchParams,
@@ -166,7 +168,7 @@ export default function ShipmentListPage() {
 
   const params = React.useMemo(
     () => ({
-      page,
+      page: 1,
       page_size: PAGE_SIZE,
       shipment_type: "PURCHASE",
       ...(debouncedSearch
@@ -176,20 +178,20 @@ export default function ShipmentListPage() {
         : {}),
       ...validatedBranchParams,
     }),
-    [page, debouncedSearch, validatedBranchParams],
+    [page, debouncedSearch, validatedBranchParams, PAGE_SIZE],
   );
 
-  const query = useQuery({
+  const query = useInfiniteQuery({
     queryKey: ["shipments", "purchase-list", params],
 
-    queryFn: async () => {
+    queryFn: async ({ pageParam }) => {
       console.group("[ShipmentListPage] API request");
       console.log("Endpoint:", "/shipments/");
       console.log("Parameters:", params);
 
       try {
         const response = await api.get("/shipments/", {
-          params,
+          params: { ...params, page: pageParam },
           skipGlobalErrorToast: true,
         });
 
@@ -211,7 +213,11 @@ export default function ShipmentListPage() {
       }
     },
 
-    placeholderData: keepPreviousData,
+    initialPageParam: 1,
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((count, item) => count + (item?.results || []).length, 0);
+      return last?.results?.length && (last.next || Number(last.count) > loaded) ? pages.length + 1 : undefined;
+    },
 
     staleTime: 0,
     refetchOnMount: "always",
@@ -249,12 +255,8 @@ export default function ShipmentListPage() {
     query.error,
   ]);
 
-  const payload = query.data || {
-    results: [],
-    count: 0,
-  };
-
-  const rows = Array.isArray(payload.results) ? payload.results : [];
+  const payload = query.data?.pages?.[0] || { results: [], count: 0 };
+  const rows = (query.data?.pages || []).flatMap((item) => item?.results || []);
 
   const total = Number(payload.count) || rows.length;
 
@@ -391,7 +393,17 @@ export default function ShipmentListPage() {
 
   return (
     <div className="purchase-module-page purchase-workspace w-full space-y-5 pb-10">
-      <PageHeader
+      
+      <div className="mb-3 flex justify-end">
+        <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+          Rows per page
+          <select aria-label="Rows per page" value={PAGE_SIZE}
+            onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }}
+            className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+            {[12, 20, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
+          </select>
+        </label>
+      </div><PageHeader
         showSourceFilter
         title="Purchase Shipments"
         subtitle={`Track inbound supplier shipments, purchase-order receipts, received quantities, quality checks, rack placement and GRN readiness.${
@@ -569,41 +581,13 @@ export default function ShipmentListPage() {
           </table>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t p-4">
-          <p className="text-sm text-muted-foreground">
-            Showing {rows.length} of {total} shipments
-          </p>
-
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={page <= 1 || query.isFetching}
-              onClick={() => setPage((value) => Math.max(1, value - 1))}
-            >
-              <ChevronLeft className="mr-1 h-4 w-4" />
-              Previous
-            </Button>
-
-            <span className="text-sm">
-              Page {page} of {totalPages}
-            </span>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={page >= totalPages || query.isFetching}
-              onClick={() =>
-                setPage((value) => Math.min(totalPages, value + 1))
-              }
-            >
-              Next
-              <ChevronRight className="ml-1 h-4 w-4" />
-            </Button>
-          </div>
-        </div>
+        <InfiniteScrollTrigger
+          hasMore={query.hasNextPage}
+          isFetchingMore={query.isFetchingNextPage}
+          fetchMore={query.fetchNextPage}
+          loaded={rows.length}
+          total={total}
+        />
       </div>
     </div>
   );

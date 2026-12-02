@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Barcode as BarcodeIcon,
   Boxes,
@@ -136,7 +136,7 @@ export default function ProductListPage() {
     });
   }, [branchId, physicalImportBranches, showImportGuide]);
 
-  const page = Math.max(1, Number(searchParams.get("page") || 1));
+  const page = 1;
   const pageSize = [12, 20, 50, 100].includes(Number(searchParams.get("page_size")))
     ? Number(searchParams.get("page_size")) : 12;
   const search = searchParams.get("search") || "";
@@ -202,29 +202,27 @@ export default function ProductListPage() {
     [categoriesQuery.data],
   );
 
-  const productsQuery = useQuery({
-    queryKey: [
-      "products",
-      isAllBranches ? "all-branches" : branchId,
-      page,
-      pageSize,
-      debouncedSearch,
-      brand,
-      category,
-    ],
-    queryFn: async () =>
-      unwrap(
-        await api.get("/products/", {
-          params: {
-            page: isAllBranches ? undefined : page,
-            page_size: isAllBranches ? 1000 : pageSize,
-            search: debouncedSearch || undefined,
-            ...catalogueFilterParams,
-            branch: branchId || undefined,
-          },
-        }),
-      ),
-    keepPreviousData: true,
+  const productsQuery = useInfiniteQuery({
+    queryKey: ["products", isAllBranches ? "all-branches" : branchId, pageSize, debouncedSearch, brand, category],
+    initialPageParam: 1,
+    queryFn: async ({ pageParam }) => unwrap(
+      await api.get("/products/", {
+        params: {
+          page: pageParam,
+          page_size: pageSize,
+          search: debouncedSearch || undefined,
+          ...catalogueFilterParams,
+          branch: branchId || undefined,
+        },
+      }),
+    ),
+    getNextPageParam: (lastPage, pages) => {
+      const results = Array.isArray(lastPage) ? lastPage : lastPage?.results || [];
+      if (!results.length) return undefined;
+      if (lastPage?.next) return pages.length + 1;
+      const loaded = pages.reduce((count, chunk) => count + (Array.isArray(chunk) ? chunk : chunk?.results || []).length, 0);
+      return Number(lastPage?.count) > loaded ? pages.length + 1 : undefined;
+    },
   });
 
   const allBranchStockQuery = useQuery({
@@ -253,17 +251,10 @@ export default function ProductListPage() {
   // resource_key (branch ID + product ID). Never reconstruct products from
   // stock rows: that hides zero-stock products and merges colliding IDs.
   const productData = useMemo(() => {
-    const data = productsQuery.data;
-    const products = Array.isArray(data) ? data : data?.results || [];
-    if (!isAllBranches) {
-      return { results: products, count: data?.count ?? products.length };
-    }
-    const start = (page - 1) * pageSize;
-    return {
-      results: products.slice(start, start + pageSize),
-      count: data?.count ?? products.length,
-    };
-  }, [productsQuery.data, isAllBranches, page, pageSize]);
+    const pages = productsQuery.data?.pages || [];
+    const results = pages.flatMap((item) => Array.isArray(item) ? item : item?.results || []);
+    return { results, count: pages[0]?.count ?? results.length };
+  }, [productsQuery.data]);
 
   const productSummary = useMemo(() => {
     const rows = productData.results || [];
@@ -832,7 +823,10 @@ export default function ProductListPage() {
             setSearchParams(next);
           }}
           total={productData.count}
-          onPageChange={(nextPage) => updateParam("page", nextPage)}
+          infiniteScroll
+          hasMore={productsQuery.hasNextPage}
+          onLoadMore={productsQuery.fetchNextPage}
+          isLoadingMore={productsQuery.isFetchingNextPage}
         />
       </section>
 

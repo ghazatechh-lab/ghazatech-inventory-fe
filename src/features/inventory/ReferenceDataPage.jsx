@@ -450,7 +450,7 @@ export default function ReferenceDataPage({
             page={page}
             total={data.count || 0}
             pageSize={12}
-            onPageChange={setPage}
+            infiniteScroll hasMore={query.hasNextPage} onLoadMore={query.fetchNextPage} isLoadingMore={query.isFetchingNextPage}
             emptyTitle={`No ${title.toLowerCase()} found`}
             emptyDescription={`Create your first ${singular.toLowerCase()} to organize products.`}
             testId={`${testIdPrefix}-table`}

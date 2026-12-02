@@ -93,7 +93,7 @@ export default function SalesReturnsPage() {
     mode === "view" ||
     (Boolean(activeReturn) && !isEditableReturnStatus(activeReturn.status));
 
-  const { query, q, setQ, page, setPage } = useListQuery(
+  const { query, q, setQ, page, setPage, pageSize, setPageSize} = useListQuery(
     "sales-returns",
     "/sales/returns/",
     listBranchParams,
@@ -746,9 +746,9 @@ export default function SalesReturnsPage() {
           data={payload.results || []}
           isLoading={query.isLoading}
           page={page}
-          pageSize={12}
+          pageSize={pageSize}
           total={payload.count || 0}
-          onPageChange={setPage}
+          infiniteScroll hasMore={query.hasNextPage} onLoadMore={query.fetchNextPage} isLoadingMore={query.isFetchingNextPage} onPageSizeChange={setPageSize}
         />
       </section>
 

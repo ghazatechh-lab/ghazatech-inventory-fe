@@ -33,7 +33,7 @@ export default function CustomerListPage() {
 
   const { branchId, listBranchParams: branchParams } = useSalesBranchScope();
 
-  const { query, q, setQ, page, setPage } = useListQuery(
+  const { query, q, setQ, page, setPage, pageSize, setPageSize} = useListQuery(
     "customers",
     "/customers/",
     branchParams,
@@ -248,9 +248,9 @@ export default function CustomerListPage() {
           data={payload.results || []}
           isLoading={query.isLoading}
           page={page}
-          pageSize={12}
+          pageSize={pageSize}
           total={payload.count || 0}
-          onPageChange={setPage}
+          infiniteScroll hasMore={query.hasNextPage} onLoadMore={query.fetchNextPage} isLoadingMore={query.isFetchingNextPage} onPageSizeChange={setPageSize}
           emptyTitle="No customers found"
           emptyDescription="Create a customer to start managing sales, balances, and account activity."
         />
