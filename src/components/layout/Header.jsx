@@ -9,6 +9,7 @@ import {
   Building2,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import { useAuth } from "@/lib/auth";
 import api, { unwrap } from "@/lib/api";
@@ -38,7 +39,8 @@ const routeLabels = {
   movements: "Movements",
   adjustments: "Adjustments",
   "low-stock": "Low Stock",
-  transfers: "Stock Transfers",
+  transfers: "Transfers",
+  "rack-transfer": "Rack Transfer",
   shipments: "Shipments",
   customers: "Customers",
   sales: "Sales",
@@ -107,7 +109,7 @@ function Breadcrumbs() {
         ...parts.map((part, index) => ({
           key: `${index}-${part}`,
           part,
-          label: routeLabels[part] || formatDynamicLabel(part),
+          label: part === "transfers" && parts.length === 1 ? "Stock Transfer" : routeLabels[part] || formatDynamicLabel(part),
           path: "/" + parts.slice(0, index + 1).join("/"),
           synthetic: false,
         })),
@@ -115,7 +117,7 @@ function Breadcrumbs() {
     : parts.map((part, index) => ({
         key: `${index}-${part}`,
         part,
-        label: routeLabels[part] || formatDynamicLabel(part),
+        label: part === "transfers" && parts.length === 1 ? "Stock Transfer" : routeLabels[part] || formatDynamicLabel(part),
         path: "/" + parts.slice(0, index + 1).join("/"),
         synthetic: false,
       }));
@@ -168,41 +170,31 @@ function Breadcrumbs() {
   );
 }
 
-const normalizeNotificationList = (response) => {
-  const data = unwrap(response);
-
-  if (Array.isArray(data)) {
-    return data;
-  }
-
-  if (Array.isArray(data?.results)) {
-    return data.results;
-  }
-
-  return [];
-};
-
 export function Header({ onOpenMobileSidebar }) {
   const { user, logout } = useAuth();
 
   const [notificationOpen, setNotificationOpen] = React.useState(false);
 
-  const { data: notifications = [] } = useQuery({
-    queryKey: ["notif-count"],
-    queryFn: async () => {
-      const response = await api.get("/notifications/", {
-        params: {
-          page_size: 20,
-        },
-      });
-
-      return normalizeNotificationList(response);
-    },
+  const { data: notificationCount } = useQuery({
+    queryKey: ["notif-count", user?.id],
+    queryFn: async () => unwrap(await api.get("/notifications/unread-count/", { skipGlobalErrorToast: true })),
+    enabled: Boolean(user?.id),
+    refetchInterval: user?.is_superuser ? 5000 : false,
+    refetchOnWindowFocus: true,
+    retry: false,
   });
-
-  const unreadCount = notifications.filter(
-    (notification) => !notification.is_read,
-  ).length;
+  const unreadCount = Number(notificationCount?.count || 0);
+  const lastUnread = React.useRef({ userId: null, count: null });
+  React.useEffect(() => {
+    if (notificationCount?.count === undefined) return;
+    const previous = lastUnread.current;
+    if (user?.is_superuser && previous.userId === user?.id && previous.count !== null && unreadCount > previous.count) {
+      toast.info("New system activity notification", {
+        action: { label: "View", onClick: () => setNotificationOpen(true) },
+      });
+    }
+    lastUnread.current = { userId: user?.id, count: unreadCount };
+  }, [notificationCount?.count, unreadCount, user?.id, user?.is_superuser]);
 
   const userInitial =
     user?.full_name?.trim()?.charAt(0)?.toUpperCase() ||

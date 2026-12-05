@@ -198,18 +198,6 @@ export default function InvoiceDetailPage() {
           </div>
 
           <div>
-            <p className="text-xs text-muted-foreground">Created By</p>
-            <p className="mt-1 font-medium">{invoice.created_by_name || "—"}</p>
-          </div>
-
-          <div>
-            <p className="text-xs text-muted-foreground">Updated By</p>
-            <p className="mt-1 font-medium">
-              {invoice.updated_by_name || invoice.created_by_name || "—"}
-            </p>
-          </div>
-
-          <div>
             <p className="text-xs text-muted-foreground">Paid Amount</p>
             <div className="mt-1 font-medium text-emerald-600 dark:text-emerald-400">
               <CurrencyText

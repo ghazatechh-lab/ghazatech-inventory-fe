@@ -22,6 +22,7 @@ import { useAuth } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import ProductBarcode from "@/components/common/ProductBarcode";
 import { Button } from "@/components/ui/button";
+import RackBalanceSummary from "@/components/inventory/RackBalanceSummary";
 
 const money = (value) =>
   value == null || value === "" ? "—" : `AED ${Number(value).toFixed(2)}`;
@@ -215,13 +216,8 @@ export default function ProductDetailPage() {
           <div className="rounded-lg bg-slate-50 p-3 dark:bg-white/5">Allocated: <strong>{allocatedQuantity}</strong></div>
           <div className="rounded-lg bg-slate-50 p-3 dark:bg-white/5">Unallocated: <strong>{unallocatedQuantity}</strong></div>
         </div>
-        <div className="mt-4 space-y-2">
-          {rackAllocations.length ? rackAllocations.map((allocation) => (
-            <div key={`${allocation.stock_id}-${allocation.rack_id}`} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-white/10">
-              <span>{allocation.rack_code}{allocation.variant_id != null ? ` · Variant ${allocation.variant_id}` : ""}</span>
-              <strong>{allocation.quantity} units</strong>
-            </div>
-          )) : <p className="text-sm text-slate-500">No saved rack allocations. Assign existing stock in Product Edit.</p>}
+        <div className="mt-4">
+          <RackBalanceSummary stocks={product.stocks || []} allocations={rackAllocations} variants={variants} showVariant />
         </div>
       </section>
 
@@ -262,7 +258,6 @@ export default function ProductDetailPage() {
               label="Condition"
               value={({ NEW: "New", USED: "Used", REFURBISHED: "Refurbished" })[product.condition] || product.condition}
             />
-            <DetailItem icon={ShieldCheck} label="Added By" value={product.created_by_username || "Not recorded"} />
             <DetailItem
               icon={Tag}
               label="SKU"
@@ -294,7 +289,6 @@ export default function ProductDetailPage() {
             />
           </div>
           <div className="border-t border-slate-200 px-6 py-5 dark:border-white/10">
-            <h3 className="mb-3 text-sm font-bold text-slate-900 dark:text-white">Record history</h3>
             <UpdatedByMeta record={product} />
           </div>
           {(product.compatible_models || product.description) && (

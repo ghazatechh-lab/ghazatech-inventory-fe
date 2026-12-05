@@ -43,10 +43,12 @@ export function PageHeader({
   eyebrow = "Purchase Management",
   icon,
   showSourceFilter = false,
+  auditRecord,
 }) {
   return (
     <div className="space-y-3">
       <SharedPageHeader
+        auditRecord={auditRecord}
         title={title}
         subtitle={subtitle}
         actions={actions}

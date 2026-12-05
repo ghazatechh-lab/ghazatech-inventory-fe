@@ -29,6 +29,9 @@ import {
 import { EmptyState } from "@/components/common/States";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/auth";
+import { hasPermission } from "@/lib/permissions";
+import { HISTORY_PERMISSION, RecordHistoryButton } from "@/components/common/RecordHistory";
 
 export const DEFAULT_LIST_PAGE_SIZE = 12;
 
@@ -322,7 +325,7 @@ function SortIcon({ column, ascending, descending }) {
  */
 export function DataTable({
   columns,
-  showAuditColumns = true,
+  showAuditColumns: showRecordHistory = true,
   data = [],
   isLoading,
   page = 1,
@@ -343,6 +346,8 @@ export function DataTable({
   onLoadMore,
   isLoadingMore = false,
 }) {
+  const { user } = useAuth();
+  const canSeeHistory = hasPermission(user, HISTORY_PERMISSION);
   const [searchParams, setSearchParams] = useSearchParams();
   const [localVisibleCount, setLocalVisibleCount] = React.useState(DEFAULT_LIST_PAGE_SIZE);
   const loadMoreRef = React.useRef(null);
@@ -366,40 +371,17 @@ export function DataTable({
       }
     : undefined);
 
-  // Cross-module actor fields supplied by the API audit middleware. Historical
-  // records without an authenticated actor stay explicitly unidentified.
+  // Attribution moved to detail views. For records without a dedicated detail
+  // route, the permission-gated history dialog is available directly from a row.
   const displayColumns = React.useMemo(() => {
-    const next = [...columns];
-    if (!showAuditColumns) return next;
-    const actorColumns = [
-      ["added_by_display", "Added By", "added_by_name", "created_by", "added_by"],
-      ["updated_by_display", "Updated By", "updated_by_name", "updated_by"],
-    ];
-    const resolveName = (record, keys) => {
-      for (const key of keys) {
-        const value = record?.[key];
-        if (typeof value === "string" && value.trim() && !/^\d+$/.test(value.trim())) return value;
-        if (value && typeof value === "object") {
-          const name = value.full_name || value.name || value.username || value.email;
-          if (name) return name;
-        }
-      }
-      return "Not recorded";
-    };
-    const actionIndex = next.findIndex((column) => ["actions", "action"].includes(column.key));
-    let index = actionIndex < 0 ? next.length : actionIndex;
-    for (const [key, header, ...fallbacks] of actorColumns) {
-      if (next.some((col) => [key, ...fallbacks].includes(col.key))) continue;
-      next.splice(index++, 0, {
-        key, header, sortable: false, align: "left",
-        cell: (record) => {
-          const label = resolveName(record, fallbacks);
-          return <span className={label === "Not recorded" ? "text-slate-400" : "font-medium"}>{label}</span>;
-        },
-      });
+    const actorKeys = new Set(["added_by_display", "updated_by_display", "added_by_name", "updated_by_name", "created_by_username", "created_by_name", "created_by", "added_by", "updated_by"]);
+    const next = columns.filter(column => !actorKeys.has(column.key) && !/^(added|created|updated) by$/i.test(String(column.header || "").trim()));
+    if (showRecordHistory && canSeeHistory && Array.isArray(data) && data.some(row => row?._record_history)) {
+      const index = next.findIndex(column => ["actions", "action"].includes(column.key));
+      next.splice(index < 0 ? next.length : index, 0, { key: "record_history", header: "History", sortable: false, align: "center", cell: row => <RecordHistoryButton record={row} label="History" /> });
     }
     return next;
-  }, [columns, showAuditColumns]);
+  }, [columns, showRecordHistory, canSeeHistory, data]);
 
   const ordering = searchParams.get("ordering") || "";
 

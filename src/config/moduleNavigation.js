@@ -142,9 +142,18 @@ export const modules = [
       },
       {
         id: "inventory-transfers",
-        label: "Stock Transfers",
+        label: "Stock Transfer",
+        group: "Transfers",
         to: "/transfers",
         icon: ArrowRightLeft,
+        permission: "inventory.transfers.view",
+      },
+      {
+        id: "inventory-rack-transfers",
+        label: "Rack Transfer",
+        group: "Transfers",
+        to: "/transfers/rack-transfer",
+        icon: Rows3,
         permission: "inventory.transfers.view",
       },
     ],
@@ -705,6 +714,13 @@ export const modules = [
         permission: "settings.audit_logs.view",
       },
       {
+        id: "settings-record-history",
+        label: "Record History",
+        to: "/record-history",
+        icon: ShieldAlert,
+        permission: "settings.record_history.view",
+      },
+      {
         id: "settings-system",
         label: "System Settings",
         to: "/settings",
@@ -883,6 +899,7 @@ export const getModuleByPath = (pathname = "") => {
     safePath === "/branches" ||
     safePath.startsWith("/branches/") ||
     safePath === "/audit-logs" ||
+    safePath === "/record-history" ||
     safePath.startsWith("/settings")
   ) {
     return getModuleById("settings");

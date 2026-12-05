@@ -95,6 +95,10 @@ export function Sidebar({ collapsed, onToggle, onNavigate, mobile = false }) {
   const { user, logout } = useAuth();
 
   const [search, setSearch] = React.useState("");
+  const [transfersExpanded, setTransfersExpanded] = React.useState(true);
+  React.useEffect(() => {
+    if (location.pathname === "/transfers" || location.pathname.startsWith("/transfers/")) setTransfersExpanded(true);
+  }, [location.pathname]);
   const navRef = React.useRef(null);
   const visibleModules = React.useMemo(() => getVisibleModules(user), [user]);
   const activeModule = React.useMemo(
@@ -127,7 +131,7 @@ export function Sidebar({ collapsed, onToggle, onNavigate, mobile = false }) {
           .toLowerCase()
           .includes(keyword);
         const matchingItems = items.filter((item) =>
-          String(item.label || item.title || "")
+          `${item.label || item.title || ""} ${item.group || ""}`
             .toLowerCase()
             .includes(keyword),
         );
@@ -373,7 +377,7 @@ export function Sidebar({ collapsed, onToggle, onNavigate, mobile = false }) {
 
                 {expanded && !module.externalUrl && !directModule && (
                   <div className="sidebar-submenu relative ml-[30px] space-y-1 border-l border-white/[0.12] py-1 pl-3">
-                    {items.map((item) => {
+                    {items.map((item, itemIndex) => {
                       const target = normalizePath(safePath(item));
                       const bestActiveTarget = getBestActiveTarget(
                         items,
@@ -398,15 +402,26 @@ export function Sidebar({ collapsed, onToggle, onNavigate, mobile = false }) {
                         );
                       });
 
+                      const firstInGroup = item.group === "Transfers" && items[itemIndex - 1]?.group !== item.group;
                       return (
-                        <NavLink
-                          key={item.id || target}
+                        <React.Fragment key={item.id || target}>
+                        {firstInGroup && (
+                          <button type="button" aria-expanded={transfersExpanded || Boolean(search.trim())}
+                            onClick={() => setTransfersExpanded((value) => !value)}
+                            className="sidebar-submenu-item flex min-h-10 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[13px] font-semibold !text-white hover:bg-white/[0.06]">
+                            <Grid2X2 className="h-4 w-4 shrink-0 !text-white/80" />
+                            <span className="flex-1">Transfers</span>
+                            {transfersExpanded || search.trim() ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                          </button>
+                        )}
+                        {(item.group !== "Transfers" || transfersExpanded || search.trim()) && <NavLink
                           to={target}
                           end={requiresExactMatch}
                           onClick={() => onNavigate?.()}
                           data-testid={createTestId(item)}
                           className={cn(
                             "sidebar-submenu-item group relative flex min-h-10 w-full min-w-0 items-center gap-3 rounded-xl border px-3 py-2 text-[13px] !text-white transition-colors duration-200",
+                            item.group === "Transfers" && "!pl-7",
                             active
                               ? "border-amber-200/30 bg-gradient-to-r from-[#123d73] to-[#0d315f] font-bold shadow-[0_8px_24px_rgba(1,9,24,0.28)]"
                               : "border-transparent font-semibold hover:translate-x-0.5 hover:border-white/[0.06] hover:bg-white/[0.06]",
@@ -430,7 +445,8 @@ export function Sidebar({ collapsed, onToggle, onNavigate, mobile = false }) {
                               {item.badge}
                             </span>
                           )}
-                        </NavLink>
+                        </NavLink>}
+                        </React.Fragment>
                       );
                     })}
 

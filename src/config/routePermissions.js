@@ -2,6 +2,7 @@ const rules = [
   // My Dashboard is available to every authenticated user.
 
   // Settings and security
+  [/^\/record-history(\/|$)/, "settings.record_history.view"],
   [/^\/settings\/users-roles(\/|$)/, "settings.roles.view"],
   [/^\/settings(\/|$)/, "settings.settings.view"],
   [/^\/audit-logs(\/|$)/, "settings.audit_logs.view"],

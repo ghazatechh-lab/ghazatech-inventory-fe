@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { Link } from "react-router-dom";
 import {
   Sheet,
@@ -12,6 +12,8 @@ import api, { unwrap } from "@/lib/api";
 import { CheckCheck, Circle, ArrowRight } from "lucide-react";
 import { formatDateTime } from "@/lib/utils";
 import { toast } from "sonner";
+import { useAuth } from "@/lib/auth";
+import { useOpenNotification } from "@/hooks/useOpenNotification";
 
 const priorityColor = {
   danger: "text-red-400 bg-red-500/10 border-red-500/20",
@@ -22,16 +24,19 @@ const priorityColor = {
 
 export function NotificationDrawer({ open, onOpenChange }) {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const openNotification = useOpenNotification();
 
   const { data, isLoading } = useQuery({
-    queryKey: ["notifications-drawer"],
+    queryKey: ["notifications-drawer", user?.id],
     queryFn: async () =>
       unwrap(
         await api.get("/notifications/", {
           params: { page_size: 10 },
         }),
       ),
-    enabled: open,
+    enabled: open && Boolean(user?.id),
+    refetchInterval: open && user?.is_superuser ? 5000 : false,
   });
 
   const items = data?.results || [];
@@ -43,22 +48,10 @@ export function NotificationDrawer({ open, onOpenChange }) {
       queryClient.invalidateQueries({ queryKey: ["notifications-drawer"] });
       queryClient.invalidateQueries({ queryKey: ["notif-count"] });
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      queryClient.invalidateQueries({ queryKey: ["notifs-page"] });
     } catch (error) {
       if (!error?.__apiErrorShown) {
         toast.error("Unable to mark notifications as read.");
-      }
-    }
-  };
-
-  const markRead = async (id) => {
-    try {
-      await api.post(`/notifications/${id}/mark-read/`);
-      queryClient.invalidateQueries({ queryKey: ["notifications-drawer"] });
-      queryClient.invalidateQueries({ queryKey: ["notif-count"] });
-      queryClient.invalidateQueries({ queryKey: ["notifications"] });
-    } catch (error) {
-      if (!error?.__apiErrorShown) {
-        toast.error("Unable to update the notification.");
       }
     }
   };
@@ -101,7 +94,7 @@ export function NotificationDrawer({ open, onOpenChange }) {
                 <button
                   type="button"
                   key={notification.id}
-                  onClick={() => markRead(notification.id)}
+                  onClick={() => openNotification(notification, closeDrawer)}
                   className={`w-full rounded-lg border p-3 text-left transition ${
                     notification.is_read
                       ? "border-white/5 bg-white/[0.02]"
@@ -112,7 +105,7 @@ export function NotificationDrawer({ open, onOpenChange }) {
                   <div className="flex items-start gap-3">
                     <div
                       className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${
-                        priorityColor[notification.priority] ||
+                        priorityColor[String(notification.priority || "info").toLowerCase()] ||
                         priorityColor.info
                       }`}
                     >
@@ -134,6 +127,7 @@ export function NotificationDrawer({ open, onOpenChange }) {
 
                   <div className="mt-1 text-[10px] font-numeric text-slate-500">
                     {formatDateTime(notification.created_at)}
+                    {notification.notification_type === "RECORD_ACTIVITY" && <span className="ml-2 text-blue-400">Open record →</span>}
                   </div>
                 </button>
               ))}

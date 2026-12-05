@@ -127,6 +127,7 @@ import PurchaseExpenseDetailPage from "@/features/purchases/PurchaseExpenseDetai
 import TransferListPage from "@/features/transfers/TransferListPage";
 import TransferFormPage from "@/features/transfers/TransferFormPage";
 import TransferDetailPage from "@/features/transfers/TransferDetailPage";
+import RackTransferPage from "@/features/transfers/RackTransferPage";
 
 /* -------------------------------------------------------------------------- */
 /* Shipments                                                                  */
@@ -193,6 +194,7 @@ import HRMSReportPage from "@/features/reports/HRMSReportPage";
 
 import NotificationsPage from "@/features/notifications/NotificationsPage";
 import AuditLogsPage from "@/features/auditLogs/AuditLogsPage";
+import RecordHistoryPage from "@/features/auditLogs/RecordHistoryPage";
 import RecoveryCentrePage from "@/features/recovery/RecoveryCentrePage";
 import SettingsPage from "@/features/settings/SettingsPage";
 import UserRoleManagementPage from "@/features/settings/UserRoleManagementPage";
@@ -649,6 +651,8 @@ export default function App() {
 
               <Route path="/transfers" element={<TransferListPage />} />
 
+              <Route path="/transfers/rack-transfer" element={<RackTransferPage />} />
+
               <Route path="/transfers/new" element={<TransferFormPage />} />
 
               <Route path="/transfers/:id" element={<TransferDetailPage />} />
@@ -976,6 +980,8 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
+
+              <Route path="/record-history" element={<ProtectedRoute permission="settings.record_history.view"><RecordHistoryPage /></ProtectedRoute>} />
 
               <Route path="/recovery-centre" element={<RecoveryCentrePage />} />
 

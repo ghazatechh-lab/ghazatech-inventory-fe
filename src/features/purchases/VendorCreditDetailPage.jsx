@@ -691,26 +691,6 @@ export default function VendorCreditDetailPage() {
           <DetailField label="Posted At" value={renderDate(record.posted_at)} />
 
           <DetailField
-            label="Created By"
-            value={record.created_by_name || displayUser(record.created_by)}
-          />
-
-          <DetailField
-            label="Created At"
-            value={renderDate(record.created_at)}
-          />
-
-          <DetailField
-            label="Updated By"
-            value={record.updated_by_name || displayUser(record.updated_by)}
-          />
-
-          <DetailField
-            label="Updated At"
-            value={renderDate(record.updated_at)}
-          />
-
-          <DetailField
             label="Posted By"
             value={record.posted_by_name || displayUser(record.posted_by)}
           />

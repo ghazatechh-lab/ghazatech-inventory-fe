@@ -20,6 +20,7 @@ import { toast } from "sonner";
 
 import api, { getApiErrorDetails, unwrap } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { UpdatedByMeta } from "@/components/common/UpdatedByMeta";
 import { useActiveBranchFilter } from "@/hooks/useActiveBranchFilter";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -1650,22 +1651,7 @@ function JournalForm({
           note="Read-only and recorded automatically"
         >
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <AuditCard
-              label="Created By"
-              value={
-                activeJournal?.created_by_name ||
-                (mode === "create"
-                  ? user?.full_name || user?.email || "Current user"
-                  : "—")
-              }
-              meta={activeJournal?.created_at || "Recorded when saved"}
-            />
-
-            <AuditCard
-              label="Last Modified"
-              value={activeJournal?.updated_by_name || "—"}
-              meta={activeJournal?.updated_at || "—"}
-            />
+            {activeJournal && <UpdatedByMeta record={activeJournal} />}
 
             <AuditCard
               label="Approved By"

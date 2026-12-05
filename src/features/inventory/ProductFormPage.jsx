@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import api, { unwrap } from "@/lib/api";
 import { useActiveBranchFilter } from "@/hooks/useActiveBranchFilter";
 import { Button } from "@/components/ui/button";
+import RackBalanceSummary from "@/components/inventory/RackBalanceSummary";
 import {
   Select,
   SelectContent,
@@ -445,7 +446,7 @@ export default function ProductFormPage() {
 
       return result;
     },
-    enabled: Boolean(selectedBranch),
+    enabled: Boolean(selectedBranch) && !isEdit,
     staleTime: 0,
     refetchOnMount: "always",
   });
@@ -720,43 +721,6 @@ export default function ProductFormPage() {
     }));
   };
 
-  // Move a location allocation to another rack within the SAME warehouse stock row.
-  // Physical stock is never changed here; product-save validation still enforces
-  // that the total rack allocation does not exceed this row's physical stock.
-  const reassignVariantRack = (variantIndex, oldRackId, newRackId) => {
-    const previous = String(oldRackId);
-    const destination = String(newRackId);
-    if (!destination || previous === destination) return;
-    setVariants((current) => current.map((variant, index) => {
-      if (index !== variantIndex) return variant;
-      const existing = (variant.racks || []).map(String);
-      if (!existing.includes(previous) || existing.includes(destination)) return variant;
-      const quantities = { ...(variant.rack_quantities || {}) };
-      const amount = quantities[previous] ?? 0;
-      delete quantities[previous];
-      quantities[destination] = amount;
-      return {
-        ...variant,
-        racks: existing.map((rackId) => rackId === previous ? destination : rackId),
-        rack_quantities: quantities,
-        rack_allocation_dirty: isEdit ? true : variant.rack_allocation_dirty,
-      };
-    }));
-  };
-
-  // Repair an existing invalid allocation (e.g. 100 assigned but zero physical
-  // units). Clearing it does not increase or otherwise modify physical stock.
-  const clearVariantRackAllocations = (variantIndex) => {
-    setVariants((current) => current.map((variant, index) => index === variantIndex
-      ? {
-          ...variant,
-          racks: [],
-          rack_quantities: {},
-          rack_allocation_dirty: isEdit ? true : variant.rack_allocation_dirty,
-        }
-      : variant));
-  };
-
   const toggleVariantRack = (variantIndex, rackId) => {
     const normalizedRackId = String(rackId);
 
@@ -971,37 +935,13 @@ export default function ProductFormPage() {
         );
         if (hasVariants && Object.keys(attributes).length === 0)
           throw new Error(`Variant ${index + 1}: add at least one attribute.`);
-        // Rack allocation only redistributes existing stock on edit. Never
-        // submit it as opening stock or create an ADD stock adjustment.
-        if (isEdit && variant.rack_allocation_dirty) {
-          if (!variant.warehouse_stock_id) {
-            throw new Error(`Variant ${index + 1}: select a warehouse stock row before changing rack allocations.`);
-          }
-          const allocationTotal = (variant.racks || []).reduce(
-            (sum, rackId) => sum + Number((variant.rack_quantities || {})[String(rackId)] || 0), 0
-          );
-          const invalidQuantity = (variant.racks || []).some((rackId) => {
-            const value = Number((variant.rack_quantities || {})[String(rackId)] || 0);
-            return !Number.isSafeInteger(value) || value < 0;
-          });
-          if (invalidQuantity || allocationTotal > Number(variant.initial_stock || 0)) {
-            throw new Error(`Variant ${index + 1}: rack quantities must be nonnegative whole numbers and cannot exceed ${variant.initial_stock || 0} physical units.`);
-          }
-        }
         return {
           ...(variant.id ? { id: variant.id } : {}),
           attributes: hasVariants ? attributes : {},
-          // For existing products, only send rack fields when the user changed
-          // that warehouse's allocations. Ordinary price/details edits must not
-          // rewrite any physical stock row or its rack associations.
-          ...(!isEdit || variant.rack_allocation_dirty ? {
+          // Rack transfers now use their dedicated API. Existing product saves
+          // must never resubmit or overwrite rack balances.
+          ...(!isEdit ? {
             racks: (variant.racks || []).map((rackId) => Number(rackId)),
-          } : {}),
-          ...(isEdit && variant.rack_allocation_dirty ? {
-            warehouse_stock_id: Number(variant.warehouse_stock_id),
-            rack_quantities: Object.fromEntries(
-              (variant.racks || []).map((rackId) => [String(rackId), Number((variant.rack_quantities || {})[String(rackId)] || 0)])
-            ),
           } : {}),
           ...(!isEdit ? { rack_quantities: (() => {
             const ids = (variant.racks || []).map(String);
@@ -1205,6 +1145,15 @@ export default function ProductFormPage() {
     branchesLoading ||
     suppliersLoading ||
     (selectedBranch && racksLoading);
+  // Read rack balances from the current product response, not the form's
+  // editable variant snapshot. Refetches and stock corrections stay visible.
+  const rackStockRowsForVariant = (variant) => {
+    if (!Array.isArray(product?.stocks)) return variant.warehouse_stocks || [];
+    return product.stocks.filter((stock) => product.has_variants
+      ? variant.id != null && String(stock.variant_id ?? stock.variant ?? "") === String(variant.id)
+      : stock.variant_id == null && stock.variant == null);
+  };
+
   if (isEdit && busy)
     return <div className="p-6">Loading product details...</div>;
 
@@ -1844,7 +1793,7 @@ export default function ProductFormPage() {
                         <Input
                           type="number"
                           min="0"
-                          value={variant.initial_stock ?? 0}
+                          value={isEdit && rackStockRowsForVariant(variant).length ? rackStockRowsForVariant(variant).reduce((sum, stock) => sum + Number(stock.current_stock || 0), 0) : (variant.initial_stock ?? 0)}
                           readOnly
                           aria-label={isEdit ? "Current quantity (read-only)" : "Opening quantity (sum of rack quantities)"}
                           className="mt-2 h-11 w-full border-emerald-500/20 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200"
@@ -1929,15 +1878,18 @@ export default function ProductFormPage() {
 
                     </div>
 
-                    {/* One rack per row, each with its own opening quantity. */}
+                    {isEdit ? (
+                      <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-4 dark:border-blue-500/20 dark:bg-blue-500/[0.06]">
+                        <h3 className="mb-3 text-sm font-semibold text-slate-900 dark:text-white">Rack-wise stock (read-only)</h3>
+                        <RackBalanceSummary stocks={rackStockRowsForVariant(variant)} allocations={product?.rack_allocations || []} />
+                      </div>
+                    ) : (
                     <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-4 dark:border-blue-500/20 dark:bg-blue-500/[0.06]">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
                           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Rack allocation</h3>
                           <p className="mt-1 text-xs text-muted-foreground">
-                            {isEdit
-                              ? "Allocate existing stock across racks. Editing rack quantities never changes total physical stock."
-                              : "Add a rack, enter its quantity, then add another rack if needed. Total opening quantity is calculated automatically."}
+                            Add a rack, enter its quantity, then add another rack if needed. Total opening quantity is calculated automatically.
                           </p>
                         </div>
                         <Button type="button" variant="outline" size="sm"
@@ -1951,38 +1903,6 @@ export default function ProductFormPage() {
                         </Button>
                       </div>
 
-                      {isEdit && (variant.warehouse_stocks || []).length > 0 && (
-                        <div className="mt-4 rounded-lg border border-blue-200 bg-white p-3 dark:border-blue-500/20 dark:bg-slate-950/70">
-                          <Label className="text-sm font-semibold">Warehouse stock row</Label>
-                          <select
-                            aria-label={`Warehouse for variant ${variantIndex + 1}`}
-                            className="mt-2 h-11 w-full rounded-md border border-slate-200 bg-background px-3 text-sm dark:border-white/20"
-                            value={String(variant.warehouse_stock_id ?? "")}
-                            onChange={(event) => {
-                              const stock = (variant.warehouse_stocks || []).find((entry) => String(entry.id) === event.target.value);
-                              if (!stock) return;
-                              const allocated = Object.fromEntries((product?.rack_allocations || [])
-                                .filter((entry) => String(entry.stock_id) === String(stock.id))
-                                .map((entry) => [String(entry.rack_id), Number(entry.quantity)]));
-                              setVariants((current) => current.map((entry, index) => index !== variantIndex ? entry : {
-                                ...entry,
-                                warehouse_stock_id: stock.id,
-                                initial_stock: Number(stock.current_stock || 0),
-                                racks: Object.keys(allocated),
-                                rack_quantities: allocated,
-                                rack_allocation_dirty: false,
-                              }));
-                            }}
-                          >
-                            {(variant.warehouse_stocks || []).map((stock) => (
-                              <option key={stock.id} value={String(stock.id)}>
-                                {stock.warehouse || "Default warehouse"} — Stock #{stock.id} — {stock.current_stock} units
-                              </option>
-                            ))}
-                          </select>
-                          <p className="mt-2 text-xs text-muted-foreground">Only rack quantities belonging to the selected warehouse stock row will be changed. Other warehouses remain untouched.</p>
-                        </div>
-                      )}
                       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
                           <div className="min-w-0 space-y-1.5">
                             <Label className="text-xs">Select rack to add</Label>
@@ -2010,29 +1930,6 @@ export default function ProductFormPage() {
                           </div>
                         </div>
 
-                      {isEdit && (() => {
-                        const physical = Number(variant.initial_stock || 0);
-                        const allocated = (variant.racks || []).reduce((sum, rackId) =>
-                          sum + Number((variant.rack_quantities || {})[String(rackId)] || 0), 0);
-                        if (allocated <= physical) return null;
-                        return (
-                          <div role="alert" className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100">
-                            <p className="font-semibold">Rack allocation needs correction</p>
-                            <p className="mt-1">This warehouse stock row has {physical} physical units but {allocated} units allocated to racks. The excess {allocated - physical} units cannot be moved to another rack until the physical stock balance is corrected.</p>
-                            <p className="mt-2">To choose the correct rack, use the rack selector beside its name below. If the warehouse balance should be higher, use <strong>Correct Initial Quantity</strong> (when eligible) or the standard Stock Adjustment workflow. Otherwise, clear the invalid allocation and enter quantities that fit this warehouse.</p>
-                            <div className="mt-3 flex flex-wrap gap-2">
-                              <Button type="button" variant="outline" size="sm"
-                                onClick={() => document.getElementById("correct-initial-quantity")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
-                                Check physical stock
-                              </Button>
-                              <Button type="button" variant="outline" size="sm"
-                                onClick={() => clearVariantRackAllocations(variantIndex)}>
-                                Clear invalid rack allocations
-                              </Button>
-                            </div>
-                          </div>
-                        );
-                      })()}
                       <div className="mt-4 overflow-hidden rounded-lg border bg-white dark:bg-slate-950/60">
                         <div className="grid grid-cols-[minmax(0,1fr)_minmax(210px,240px)_36px] items-center gap-3 border-b bg-slate-50 px-3 py-2 text-xs font-semibold text-muted-foreground dark:bg-slate-900/80">
                           <span>Rack</span><span className="text-right">Quantity</span><span />
@@ -2046,35 +1943,13 @@ export default function ProductFormPage() {
                                 <span className="block truncate text-sm font-medium" title={rack?.rack_name || rack?.rack_code || String(rackId)}>
                                   {rack?.rack_code || `Rack #${rackId}`}{rack?.rack_name ? ` — ${rack.rack_name}` : ""}
                                 </span>
-                                {isEdit && (
-                                  <select
-                                    aria-label={`Move allocation from ${rack?.rack_code || `rack ${rackId}`} to another rack`}
-                                    className="h-8 max-w-full rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-700 dark:border-white/20 dark:bg-slate-950 dark:text-slate-200"
-                                    value={String(rackId)}
-                                    onChange={(event) => reassignVariantRack(variantIndex, rackId, event.target.value)}
-                                  >
-                                    <option value={String(rackId)}>Current rack</option>
-                                    {racks.filter((candidate) => !(variant.racks || []).map(String).includes(String(candidate.id)))
-                                      .map((candidate) => (
-                                        <option key={candidate.id} value={String(candidate.id)}>
-                                          Move to {candidate.rack_code}{candidate.rack_name ? ` — ${candidate.rack_name}` : ""}
-                                        </option>
-                                      ))}
-                                  </select>
-                                )}
                               </div>
-                              {isEdit ? (
-                                <Input type="number" min="0" step="1" className="h-10 w-full text-right tabular-nums"
-                                  aria-label={`Allocated quantity in ${rack?.rack_code || `rack ${rackId}`}`}
-                                  value={(variant.rack_quantities || {})[String(rackId)] ?? 0}
-                                  onChange={(event) => setRackOpeningQuantity(variantIndex, rackId, event.target.value)} />
-                              ) : (
                                 <Input type="number" min="0" step="1" className="h-10 w-full text-right tabular-nums"
                                   aria-label={`Opening quantity for ${rack?.rack_code || `rack ${rackId}`}`}
                                   value={(variant.rack_quantities || {})[String(rackId)] ?? ""}
                                   placeholder="0"
                                   onChange={(event) => setRackOpeningQuantity(variantIndex, rackId, event.target.value)} />
-                              )}
+
                               {(
                                 <Button type="button" size="icon" variant="ghost" className="h-9 w-9 text-red-500"
                                   aria-label={`Remove ${rack?.rack_code || `rack ${rackId}`}`}
@@ -2088,12 +1963,6 @@ export default function ProductFormPage() {
                           <p className="px-3 py-4 text-sm text-muted-foreground">No rack added. Select a rack above.</p>
                         )}
                       </div>
-                      {isEdit && (
-                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-blue-100/60 px-3 py-2 text-sm dark:bg-blue-500/10">
-                          <span className="font-medium">Physical stock: {Number(variant.initial_stock || 0)} units</span>
-                          <span className="tabular-nums">Allocated: {(variant.racks || []).reduce((sum, rackId) => sum + Number((variant.rack_quantities || {})[String(rackId)] || 0), 0)} · Unallocated: {Math.max(0, Number(variant.initial_stock || 0) - (variant.racks || []).reduce((sum, rackId) => sum + Number((variant.rack_quantities || {})[String(rackId)] || 0), 0))}{(variant.racks || []).reduce((sum, rackId) => sum + Number((variant.rack_quantities || {})[String(rackId)] || 0), 0) > Number(variant.initial_stock || 0) ? " · OVER-ALLOCATED" : ""}</span>
-                        </div>
-                      )}
                       {!isEdit && (
                         <div className="mt-3 flex items-center justify-between rounded-lg bg-blue-100/60 px-3 py-2 text-sm dark:bg-blue-500/10">
                           <span className="font-medium">Total opening quantity</span>
@@ -2102,6 +1971,7 @@ export default function ProductFormPage() {
                       )}
                       {racksError && <p className="mt-2 text-xs text-red-500">Unable to load racks for this branch.</p>}
                     </div>
+                    )}
                   </div>
                   )}
                 </div>
