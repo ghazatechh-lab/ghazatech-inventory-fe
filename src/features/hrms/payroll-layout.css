@@ -66,3 +66,25 @@ body:has(.payroll-generate-backdrop) [data-radix-popper-content-wrapper] { z-ind
   .payroll-eligible-row { gap: 8px; }
   .payroll-eligible-row p { font-size: 12px; }
 }
+
+/* Edit Payroll: viewport overlay, with scrolling confined to the form. */
+.payroll-edit-backdrop {
+  position: fixed; inset: 0; z-index: 150;
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px; overflow: hidden; overscroll-behavior: contain;
+  background: rgb(15 23 42 / 62%); backdrop-filter: blur(3px);
+}
+.payroll-edit-panel {
+  min-height: 0; max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  color: hsl(var(--foreground)); background: hsl(var(--background));
+}
+html:has(.payroll-edit-backdrop),
+body:has(.payroll-edit-backdrop),
+body:has(.payroll-edit-backdrop) .app-content-shell > main {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+body:has(.payroll-edit-backdrop) [data-radix-popper-content-wrapper] {
+  z-index: 160 !important;
+}

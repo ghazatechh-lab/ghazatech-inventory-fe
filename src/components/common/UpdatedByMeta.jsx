@@ -1,4 +1,5 @@
 import React from "react";
+import "./record-history-header.css";
 import { useAuth } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { HISTORY_PERMISSION, historyIdentity, historyDate, useRecordHistory, RecordHistoryButton } from "@/components/common/RecordHistory";
@@ -27,7 +28,7 @@ export function UpdatedByMeta({ record, compact = false }) {
     ["Updated By", summary.updated, resolve("updated_by_name", "last_updated_by_name", "updated_by"), record.updated_by_at],
   ];
   return <div className={compact
-    ? "mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-current/90"
+    ? "record-history-compact mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-foreground"
     : "flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border bg-background px-4 py-3 text-sm text-foreground"}>
     {people.map(([label, event, fallback, stamp]) => {
       const actor = event?.actor_name || fallback;

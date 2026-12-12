@@ -1,0 +1,37 @@
+/* Record attribution inside the shared blue PageHeader only. */
+[data-testid="page-header"] .record-history-compact {
+  color: #f1f5f9 !important;
+  -webkit-text-fill-color: #f1f5f9 !important;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+[data-testid="page-header"] .record-history-compact > span,
+[data-testid="page-header"] .record-history-compact > span :is(strong, span) {
+  color: #f1f5f9 !important;
+  -webkit-text-fill-color: #f1f5f9 !important;
+  opacity: 1 !important;
+  overflow-wrap: anywhere;
+}
+[data-testid="page-header"] .record-history-compact > span > button {
+  min-height: 40px;
+  padding-inline: 14px;
+  border: 1px solid #fcd34d !important;
+  border-radius: 12px !important;
+  background: #fbbf24 !important;
+  color: #020617 !important;
+  -webkit-text-fill-color: #020617 !important;
+  font-weight: 800 !important;
+  font-size: 0.8125rem;
+}
+[data-testid="page-header"] .record-history-compact > span > button:hover {
+  background: #fcd34d !important;
+}
+[data-testid="page-header"] .record-history-compact > span > button:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+[data-testid="page-header"] .record-history-compact > span > button svg,
+[data-testid="page-header"] .record-history-compact > span > button svg * {
+  color: #020617 !important;
+  stroke: #020617 !important;
+}

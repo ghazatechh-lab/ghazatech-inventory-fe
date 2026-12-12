@@ -1778,12 +1778,12 @@ export default function PayrollPage() {
         document.body,
       )}
 
-      {editingPayroll && (
-        <div className="hrms-modal-backdrop fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-4">
-          <div className="w-full max-w-2xl overflow-hidden rounded-2xl bg-background shadow-2xl hrms-modal-panel">
-            <div className="flex items-start justify-between border-b px-6 py-5">
+      {editingPayroll && createPortal(
+        <div className="payroll-edit-backdrop">
+          <div role="dialog" aria-modal="true" aria-labelledby="payroll-edit-title" className="payroll-edit-panel flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl border bg-background shadow-2xl">
+            <div className="flex shrink-0 items-start justify-between border-b px-6 py-5">
               <div>
-                <h2 className="text-xl font-semibold">Edit Payroll Salary</h2>
+                <h2 id="payroll-edit-title" className="text-xl font-semibold">Edit Payroll Salary</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Update the salary values for this generated payroll entry.
                   Paid payroll remains PAID after correction.
@@ -1801,7 +1801,7 @@ export default function PayrollPage() {
               </Button>
             </div>
 
-            <div className="grid gap-4 p-6 md:grid-cols-2">
+            <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto overscroll-contain p-4 sm:p-6 md:grid-cols-2">
               <div>
                 <Label>Employee</Label>
                 <Input
@@ -1967,7 +1967,7 @@ export default function PayrollPage() {
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 border-t px-6 py-4">
+            <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t px-6 py-4">
               <Button
                 type="button"
                 variant="outline"
@@ -1992,7 +1992,8 @@ export default function PayrollPage() {
               </Button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {payrollOpen && createPortal(
