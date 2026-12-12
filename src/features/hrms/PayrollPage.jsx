@@ -35,6 +35,7 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { DataTable, SearchInput, useListQuery } from "@/hooks/useListQuery";
 import { MetricCard } from "@/components/sales/MetricCard";
 import { normalizeList } from "./hrmsUtils";
+import "./payroll-layout.css";
 
 const PAGE_SIZE = 12;
 
@@ -1273,8 +1274,8 @@ export default function PayrollPage() {
         </TabsList>
 
         <TabsContent value="previous" className="mt-4">
-          <section className="card-surface overflow-hidden">
-            <div className="grid gap-3 border-b p-4 md:grid-cols-[minmax(240px,1.2fr)_minmax(230px,1fr)_180px] md:items-end">
+          <section className="card-surface payroll-history overflow-hidden">
+            <div className="payroll-history-filters grid gap-3 border-b p-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(140px,.5fr)] lg:items-end">
               <div className="space-y-2">
                 <Label>Payroll period</Label>
                 <div className="flex flex-wrap items-center gap-2">
@@ -1337,7 +1338,7 @@ export default function PayrollPage() {
 
             <div className="flex flex-col gap-3 border-b bg-slate-50/65 px-4 py-3 dark:bg-slate-900/30 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-                <label className="inline-flex cursor-pointer select-none items-center gap-2 font-medium text-foreground">
+                <label className="payroll-select-all inline-flex cursor-pointer select-none items-center gap-2 font-medium text-foreground">
                   <input
                     type="checkbox"
                     aria-label="Select all payroll entries on this page"
@@ -1372,21 +1373,18 @@ export default function PayrollPage() {
 
             {/* Dedicated payroll table: fixed column sizing prevents shared DataTable
                 sort styles and action buttons from collapsing the employee column. */}
-            <div className="w-full overflow-x-auto" role="region" aria-label="Payroll salary history" tabIndex={0}>
-              <table className={`w-full ${isCombined ? "min-w-[1480px]" : "min-w-[1300px]"} table-fixed border-collapse text-[13px]`}>
+            <div className="payroll-history-scroll w-full overflow-x-auto" role="region" aria-label="Payroll salary history" tabIndex={0}>
+              <table className="payroll-history-table w-full table-fixed border-collapse text-[13px]">
                 <colgroup>
-                  <col style={{ width: "42px" }} />
-                  <col style={{ width: "190px" }} />
-                  {isCombined ? <col style={{ width: "150px" }} /> : null}
-                  <col style={{ width: "82px" }} />
-                  <col style={{ width: "106px" }} />
-                  <col style={{ width: "112px" }} />
-                  <col style={{ width: "115px" }} />
-                  <col style={{ width: "113px" }} />
-                  <col style={{ width: "124px" }} />
-                  <col style={{ width: "110px" }} />
-                  <col style={{ width: "105px" }} />
-                  <col style={{ width: "190px" }} />
+                  <col style={{ width: "36px" }} />
+                  <col style={{ width: "22%" }} />
+                  <col style={{ width: "11%" }} />
+                  <col style={{ width: "10%" }} />
+                  <col style={{ width: "10%" }} />
+                  <col style={{ width: "10%" }} />
+                  <col style={{ width: "11%" }} />
+                  <col style={{ width: "12%" }} />
+                  <col style={{ width: "104px" }} />
                 </colgroup>
                 <thead className="border-b bg-slate-50/90 text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:bg-slate-900/50 dark:text-slate-300">
                   <tr>
@@ -1401,23 +1399,20 @@ export default function PayrollPage() {
                       />
                     </th>
                     <th scope="col" className="px-3 py-3 text-left">Employee</th>
-                    {isCombined ? <th scope="col" className="px-3 py-3 text-left">Branch</th> : null}
-                    <th scope="col" className="px-2 py-3 text-left">Period</th>
-                    <th scope="col" className="px-2 py-3 text-left">Payroll date</th>
+                    <th scope="col" className="px-2 py-3 text-left">Period / date</th>
                     <th scope="col" className="px-2 py-3 text-right">Gross salary</th>
                     <th scope="col" className="px-2 py-3 text-right">Advance</th>
                     <th scope="col" className="px-2 py-3 text-right">Loan</th>
                     <th scope="col" className="px-2 py-3 text-right">Remaining</th>
-                    <th scope="col" className="px-2 py-3 text-left">Paid by</th>
-                    <th scope="col" className="px-2 py-3 text-center">Status</th>
+                    <th scope="col" className="px-2 py-3 text-center">Status / payer</th>
                     <th scope="col" className="px-3 py-3 text-center">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/80 dark:divide-slate-700/50">
                   {query.isLoading || query.isFetching ? (
-                    <tr><td colSpan={isCombined ? 12 : 11} className="px-4 py-10 text-center text-muted-foreground">Loading payroll records...</td></tr>
+                    <tr><td colSpan={9} className="px-4 py-10 text-center text-muted-foreground">Loading payroll records...</td></tr>
                   ) : payrollRows.length === 0 ? (
-                    <tr><td colSpan={isCombined ? 12 : 11} className="px-4 py-10 text-center text-muted-foreground">No payroll records found.</td></tr>
+                    <tr><td colSpan={9} className="px-4 py-10 text-center text-muted-foreground">No payroll records found.</td></tr>
                   ) : payrollRows.map((row) => (
                     <tr key={row.id} className={`align-middle transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-900/40 ${selectedPayrollIds.includes(String(row.id)) ? "bg-blue-50/60 dark:bg-blue-950/20" : ""}`}>
                       <td className="px-3 py-4 text-center">
@@ -1437,43 +1432,42 @@ export default function PayrollPage() {
                       <td className="px-3 py-4 text-left">
                         <div className="min-w-0 font-semibold leading-5 text-foreground [overflow-wrap:anywhere]">{row.employee_name || "—"}</div>
                         <div className="mt-0.5 text-xs text-muted-foreground">{row.employee_code || ""}{!isCombined && row.branch_name ? ` · ${row.branch_name}` : ""}</div>
+                        {isCombined ? (
+                          <div className="mt-1 text-xs text-muted-foreground">{payrollSource(row).code || "—"} · {payrollSource(row).name || "—"}</div>
+                        ) : null}
                       </td>
-                      {isCombined ? (
-                        <td className="px-3 py-4 text-left">
-                          <div className="font-semibold text-foreground">{payrollSource(row).code || "—"}</div>
-                          <div className="mt-0.5 text-xs leading-4 text-muted-foreground [overflow-wrap:anywhere]">{payrollSource(row).name}</div>
-                        </td>
-                      ) : null}
-                      <td className="px-2 py-4 whitespace-nowrap tabular-nums">{row.period || "—"}</td>
-                      <td className="px-2 py-4 whitespace-nowrap tabular-nums">{row.payroll_date || "—"}</td>
+                      <td className="px-2 py-3 tabular-nums">
+                        <div className="font-medium">{row.period || "—"}</div>
+                        <div className="mt-1 text-xs text-muted-foreground">{row.payroll_date || "—"}</div>
+                      </td>
                       <td className="px-2 py-4 text-right font-medium tabular-nums whitespace-nowrap"><CurrencyText value={row.gross_salary || 0} /></td>
                       <td className="px-2 py-4 text-right tabular-nums whitespace-nowrap text-amber-600"><CurrencyText value={row.advance_deduction || 0} /></td>
                       <td className="px-2 py-4 text-right tabular-nums whitespace-nowrap text-orange-600"><CurrencyText value={row.loan_deduction || 0} /></td>
                       <td className="px-2 py-4 text-right font-semibold tabular-nums whitespace-nowrap"><CurrencyText value={row.balance_payable ?? row.net_salary ?? 0} /></td>
-                      <td className="px-2 py-4 text-left [overflow-wrap:anywhere]">{row.paid_by || "—"}</td>
                       <td className="px-2 py-4 text-center">
                         <div className="flex flex-col items-center gap-1">
                           <StatusBadge status={row.status} />
+                          <span className="text-xs text-muted-foreground" title="Paid by">{row.paid_by || "—"}</span>
                           {String(row.status || "").toUpperCase() === "PAID" && row.paid_at ? (
                             <span className="text-[10px] text-muted-foreground">{String(row.paid_at).slice(0, 10)}</span>
                           ) : null}
                         </div>
                       </td>
                       <td className="px-3 py-3">
-                        <div className="grid grid-cols-2 gap-1.5">
+                        <div className="flex flex-wrap justify-center gap-1.5">
                           {["PENDING", "PROCESSING"].includes(String(row.status || "").toUpperCase()) ? (
-                            <Button type="button" size="sm" onClick={() => openMarkPaidModal(row)} className="col-span-2 h-8 rounded-md bg-emerald-600 px-2 text-[11px] text-white hover:bg-emerald-700">
+                            <Button type="button" size="sm" onClick={() => openMarkPaidModal(row)} className="h-8 w-full rounded-md bg-emerald-600 px-1 text-[11px] text-white hover:bg-emerald-700">
                               <Banknote className="mr-1 h-3.5 w-3.5" /> Mark Paid
                             </Button>
                           ) : null}
-                          <Button type="button" size="sm" variant="outline" onClick={() => openPayrollEdit(row)} className="h-8 min-w-0 rounded-md px-1.5 text-[11px]">
-                            <Pencil className="mr-1 h-3 w-3 shrink-0" /> Edit
+                          <Button type="button" size="sm" variant="outline" onClick={() => openPayrollEdit(row)} aria-label="Edit payroll" title="Edit payroll" className="h-8 w-8 rounded-md p-0">
+                            <Pencil className="h-4 w-4 shrink-0" />
                           </Button>
-                          <Button type="button" size="sm" variant="outline" onClick={() => deletePayrollEntries([row])} disabled={Boolean(deletingPayrollIds.length)} title="Delete payroll (server validates recovery reversals)" className="h-8 min-w-0 rounded-md border-red-200 px-1.5 text-[11px] text-red-600 hover:bg-red-50 hover:text-red-700">
-                            <Trash2 className="mr-1 h-3 w-3 shrink-0" /> Delete
+                          <Button type="button" size="sm" variant="outline" onClick={() => deletePayrollEntries([row])} disabled={Boolean(deletingPayrollIds.length)} title="Delete payroll (server validates recovery reversals)" aria-label="Delete payroll" className="h-8 w-8 rounded-md border-red-200 p-0 text-red-600 hover:bg-red-50 hover:text-red-700">
+                            <Trash2 className="h-4 w-4 shrink-0" />
                           </Button>
-                          <Button type="button" size="sm" variant="outline" onClick={() => window.open(`/hrms/payroll/${row.id}/payslip`, "_blank", "noopener,noreferrer")} className="col-span-2 h-8 rounded-md px-1.5 text-[11px]">
-                            <Eye className="mr-1 h-3.5 w-3.5" /> Payslip
+                          <Button type="button" size="sm" variant="outline" onClick={() => window.open(`/hrms/payroll/${row.id}/payslip`, "_blank", "noopener,noreferrer")} aria-label="Open payslip" title="Open payslip" className="h-8 w-8 rounded-md p-0">
+                            <Eye className="h-4 w-4" />
                           </Button>
                         </div>
                       </td>
@@ -2001,12 +1995,12 @@ export default function PayrollPage() {
         </div>
       )}
 
-      {payrollOpen && (
-        <div className="hrms-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-3 sm:p-5">
-          <div className="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border bg-background shadow-2xl hrms-modal-panel">
-            <div className="flex items-start justify-between border-b px-6 py-5">
+      {payrollOpen && createPortal(
+        <div className="payroll-generate-backdrop">
+          <div role="dialog" aria-modal="true" aria-labelledby="generate-payroll-title" className="payroll-generate-panel flex w-full flex-col overflow-hidden rounded-2xl border bg-background shadow-2xl">
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b px-5 py-4 sm:px-6">
               <div>
-                <h2 className="text-xl font-semibold">Generate Payroll</h2>
+                <h2 id="generate-payroll-title" className="text-xl font-semibold">Generate Payroll</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Salary, advance deductions, and loan installments are
                   calculated automatically.
@@ -2021,7 +2015,7 @@ export default function PayrollPage() {
               </Button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-6">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
               {/* Scoped to Generate Payroll: equal-height controls regardless of picker internals. */}
               <style>{`
                 .ghaza-payroll-equal-fields { align-items: start; }
@@ -2113,7 +2107,7 @@ export default function PayrollPage() {
                     }}
                   >
                     <SelectTrigger className="mt-2 !h-12 w-full">
-                      <SelectValue placeholder={isCombined ? "Select Branch 1 or Branch 2" : "Current branch"} />
+                      <SelectValue placeholder={isCombined ? "Select branch" : "Current branch"} />
                     </SelectTrigger>
                     <SelectContent>
                       {branches.map((branch) => (
@@ -2204,7 +2198,7 @@ export default function PayrollPage() {
               </div>
 
               <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-                <Label>Eligible Employees</Label>
+                <div><h3 className="text-base font-semibold">Eligible Employees</h3><p className="mt-1 text-xs text-muted-foreground">{filteredEligibleEmployees.length} shown · {selectedEmployees.length} selected</p></div>
                 <Button
                   size="sm"
                   variant="outline"
@@ -2228,11 +2222,10 @@ export default function PayrollPage() {
                 />
               </div>
 
-              <div className="mt-3 overflow-hidden rounded-xl border">
-                <div className="overflow-x-auto">
-                  <div className="min-w-[1050px]">
-                    <div className="grid items-center gap-4 border-b bg-muted/35 px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
-                      style={{ gridTemplateColumns: "36px minmax(260px, 1fr) 130px 145px 145px 165px" }}>
+              <div className="mt-3 overflow-hidden rounded-xl border bg-background">
+                <div>
+                  <div>
+                    <div className="payroll-eligible-grid payroll-eligible-heading border-b bg-muted/35 px-4 py-3 text-[11px] font-semibold text-muted-foreground">
                       <div />
                       <div>Employee</div>
                       <div>Payable Days</div>
@@ -2241,7 +2234,7 @@ export default function PayrollPage() {
                       <div className="text-right">Remaining Payroll</div>
                     </div>
 
-                    <div className="max-h-[430px] divide-y overflow-y-auto">
+                    <div className="divide-y">
                       {eligibleLoading ? (
                         <p className="p-8 text-center text-muted-foreground">
                           Loading employees...
@@ -2274,12 +2267,12 @@ export default function PayrollPage() {
                           return (
                             <div
                               key={employee.id}
-                              className="grid min-h-[108px] items-center gap-4 px-4 py-4 transition-colors hover:bg-muted/30"
-                              style={{ gridTemplateColumns: "36px minmax(260px, 1fr) 130px 145px 145px 165px" }}
+                              className={`payroll-eligible-grid payroll-eligible-row px-4 py-3 transition-colors hover:bg-muted/30 ${selectedEmployees.includes(employee.id) ? "payroll-eligible-selected" : ""}`}
                             >
-                              <div className="flex items-center justify-center">
+                              <div className="payroll-eligible-check flex items-center justify-center">
                                 <input
                                   type="checkbox"
+                                  className="h-5 w-5 cursor-pointer accent-blue-600 disabled:cursor-not-allowed"
                                   aria-label={`Select payroll for ${employee.full_name}`}
                                   checked={selectedEmployees.includes(
                                     employee.id,
@@ -2297,11 +2290,11 @@ export default function PayrollPage() {
                                 />
                               </div>
 
-                              <div className="min-w-0">
-                                <p className="truncate font-medium">
+                              <div className="payroll-eligible-name min-w-0">
+                                <p className="break-words font-semibold">
                                   {employee.full_name}
                                 </p>
-                                <p className="truncate text-xs text-muted-foreground">
+                                <p className="break-words text-xs text-muted-foreground">
                                   {employee.employee_code} ·{" "}
                                   {employee.branch_name}
                                 </p>
@@ -2317,9 +2310,11 @@ export default function PayrollPage() {
                                 ) : null}
                               </div>
 
-                              <div>
+                              <div className="payroll-eligible-days">
+                                <span className="payroll-mobile-label">Payable days</span>
                                 <Input
                                   type="number"
+                                  aria-label={`Payable days for ${employee.full_name}`}
                                   className="h-10 w-full min-w-0 text-center tabular-nums"
                                   value={
                                     payableDays[employee.id] ??
@@ -2336,7 +2331,8 @@ export default function PayrollPage() {
                                 />
                               </div>
 
-                              <div className="min-w-0 text-right">
+                              <div className="payroll-eligible-advance min-w-0 text-right">
+                                <span className="payroll-mobile-label">Advance deduction</span>
                                 <p className="flex items-center justify-end whitespace-nowrap font-semibold tabular-nums text-amber-600">
                                   <CurrencyText
                                     value={employee.advance_received}
@@ -2344,13 +2340,15 @@ export default function PayrollPage() {
                                 </p>
                               </div>
 
-                              <div className="min-w-0 text-right">
+                              <div className="payroll-eligible-loan min-w-0 text-right">
+                                <span className="payroll-mobile-label">Loan deduction</span>
                                 <p className="flex items-center justify-end whitespace-nowrap font-semibold tabular-nums text-orange-600">
                                   <CurrencyText value={loanDeduction} />
                                 </p>
                               </div>
 
-                              <div className="min-w-0 text-right">
+                              <div className="payroll-eligible-remaining min-w-0 text-right">
+                                <span className="payroll-mobile-label">Remaining payroll</span>
                                 <p className="flex items-center justify-end whitespace-nowrap font-semibold tabular-nums text-emerald-600">
                                   <CurrencyText value={remaining} />
                                 </p>
@@ -2376,7 +2374,7 @@ export default function PayrollPage() {
               </div>
             </div>
 
-            <div className="flex flex-col gap-3 border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex shrink-0 flex-col gap-3 border-t bg-background px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <div>
                 <p className="text-xs text-muted-foreground">
                   Selected payroll total
@@ -2414,7 +2412,8 @@ export default function PayrollPage() {
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {advanceDetail && (

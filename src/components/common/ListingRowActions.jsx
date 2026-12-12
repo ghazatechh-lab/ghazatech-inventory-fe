@@ -38,6 +38,12 @@ export function ListingRowActions({
       queryClient.invalidateQueries({
         queryKey: [queryKey],
       });
+      // Employee recovery state also controls payroll visibility.
+      if (queryKey === "employees") {
+        ["payroll-entries", "payroll-summary", "payroll-runs", "eligible-payroll-employees", "employee-payroll-history", "payroll-employee-options", "salary-advance-options", "employee-loan-options", "employee", "employee-profile", "recovery-records", "recovery-summary", "recovery-activity"].forEach((key) => {
+          queryClient.invalidateQueries({ queryKey: [key] });
+        });
+      }
 
       setConfirmOpen(false);
     },

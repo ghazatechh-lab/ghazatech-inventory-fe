@@ -1,0 +1,68 @@
+/* Payroll-only layout. No shared HRMS component overrides. */
+.hrms-module-page .payroll-history { min-width: 0; }
+.payroll-history-filters > * { min-width: 0; }
+.payroll-history-filters :is(input, button[role="combobox"]) { height: 44px; }
+.hrms-module-page label.payroll-select-all {
+  display: inline-flex; align-items: center; gap: 10px; margin: 0;
+  min-height: 36px; line-height: 20px;
+}
+.payroll-select-all input { flex: 0 0 18px; margin: 0; }
+.payroll-history-scroll { scrollbar-width: thin; overscroll-behavior-x: contain; }
+.payroll-history-table { min-width: 1040px; }
+.hrms-module-page .payroll-history-table :is(th, td) { padding: 12px 8px; }
+.hrms-module-page .payroll-history-table th { white-space: normal; line-height: 1.4; }
+.payroll-history-table td:nth-child(n+4):nth-child(-n+7) { font-size: 12px; }
+.payroll-history-table td:last-child > div { display: grid; grid-template-columns: repeat(3, 28px); gap: 4px; }
+.payroll-history-table td:last-child button { width: 28px; height: 30px; }
+.payroll-history-table td:last-child button.w-full { grid-column: 1 / -1; width: 100%; }
+
+/* Portal keeps the modal outside the application shell's stacking contexts. */
+.payroll-generate-backdrop {
+  position: fixed; inset: 0; z-index: 150;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px; background: rgb(15 23 42 / 62%); backdrop-filter: blur(3px);
+}
+.payroll-generate-panel {
+  max-width: 1160px; max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px); min-height: 0;
+  background-color: hsl(var(--background)); color: hsl(var(--foreground));
+  box-shadow: 0 24px 70px rgb(2 6 23 / 30%);
+}
+body:has(.payroll-generate-backdrop) { overflow: hidden; }
+/* Radix Select and Popover content is portalled separately, including the month picker. */
+body:has(.payroll-generate-backdrop) [data-radix-popper-content-wrapper] { z-index: 160 !important; }
+.payroll-eligible-grid {
+  display: grid; align-items: center; gap: 12px;
+  grid-template-columns: 24px minmax(0, 2.2fr) minmax(72px, .8fr) repeat(3, minmax(0, 1fr));
+}
+.payroll-eligible-heading { min-height: 44px; }
+.payroll-eligible-heading > div:nth-child(3) { text-align: center; }
+.payroll-eligible-row { min-height: 94px; }
+.payroll-eligible-selected { background: hsl(var(--primary) / .07); box-shadow: inset 3px 0 0 hsl(var(--primary)); }
+.payroll-eligible-days input { max-width: 92px; margin: 0 auto; display: block; }
+.payroll-eligible-row > div { min-width: 0; }
+.payroll-mobile-label { display: none; }
+@media (max-width: 800px) {
+  .payroll-generate-backdrop { padding: 12px; }
+  .payroll-generate-panel { max-height: calc(100dvh - 24px); }
+  .payroll-eligible-heading { display: none; }
+  .payroll-eligible-row {
+    grid-template-columns: 24px repeat(2, minmax(0, 1fr));
+    grid-template-areas: 'check name name' '. days advance' '. loan remaining';
+    align-items: start; gap: 12px;
+  }
+  .payroll-eligible-check { grid-area: check; padding-top: 4px; }
+  .payroll-eligible-name { grid-area: name; }
+  .payroll-eligible-days { grid-area: days; }
+  .payroll-eligible-advance { grid-area: advance; }
+  .payroll-eligible-loan { grid-area: loan; }
+  .payroll-eligible-remaining { grid-area: remaining; }
+  .payroll-mobile-label { display: block; margin-bottom: 5px; font-size: 11px; color: hsl(var(--muted-foreground)); }
+  .payroll-eligible-days input { margin: 0; }
+}
+@media (max-width: 420px) {
+  .payroll-generate-backdrop { padding: 8px; }
+  .payroll-generate-panel { max-height: calc(100dvh - 16px); }
+  .payroll-eligible-row { gap: 8px; }
+  .payroll-eligible-row p { font-size: 12px; }
+}

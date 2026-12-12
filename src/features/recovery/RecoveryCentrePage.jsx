@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import {
   Download,
   Eye,
@@ -154,21 +154,22 @@ export default function RecoveryCentrePage() {
   const summary = summaryQuery.data || {};
   const settings = settingsQuery.data || {};
 
-  const refresh = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["recovery-records"] }),
-      queryClient.invalidateQueries({ queryKey: ["recovery-summary"] }),
-      queryClient.invalidateQueries({ queryKey: ["recovery-activity"] }),
-    ]);
+  const isEmployeeRecovery = (record) => record?.module === "hrms" && record?.model_name === "employee";
+  const refresh = async (employeeAffected = false) => {
+    const keys = ["recovery-records", "recovery-summary", "recovery-activity"];
+    if (employeeAffected) {
+      keys.push("employees", "employee", "employee-profile", "payroll-entries", "payroll-summary", "payroll-runs", "eligible-payroll-employees", "employee-payroll-history", "payroll-employee-options", "salary-advance-options", "employee-loan-options");
+    }
+    await Promise.all(keys.map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
   };
 
   const restoreMutation = useMutation({
     mutationFn: async (record) =>
       unwrap(await api.post(`/recovery/records/${record.id}/restore/`)),
-    onSuccess: async () => {
+    onSuccess: async (_response, record) => {
       toast.success("Record restored successfully.");
       setPreviewRecord(null);
-      await refresh();
+      await refresh(isEmployeeRecovery(record));
     },
     onError: (error) => toast.error(errorMessage(error, "Unable to restore record.")),
   });
@@ -176,10 +177,10 @@ export default function RecoveryCentrePage() {
   const deleteMutation = useMutation({
     mutationFn: async (record) =>
       api.delete(`/recovery/records/${record.id}/permanent-delete/`),
-    onSuccess: async () => {
+    onSuccess: async (_response, record) => {
       toast.success("Record permanently deleted.");
       setDeleteRecord(null);
-      await refresh();
+      await refresh(isEmployeeRecovery(record));
     },
     onError: (error) =>
       toast.error(errorMessage(error, "Unable to permanently delete record.")),
@@ -195,7 +196,7 @@ export default function RecoveryCentrePage() {
     onSuccess: async () => {
       toast.success("Selected records restored.");
       setSelectedIds([]);
-      await refresh();
+      await refresh(records.some((record) => selectedIds.includes(record.id) && isEmployeeRecovery(record)));
     },
     onError: (error) =>
       toast.error(errorMessage(error, "Unable to restore selected records.")),
@@ -211,7 +212,7 @@ export default function RecoveryCentrePage() {
     onSuccess: async () => {
       toast.success("Selected records permanently deleted.");
       setSelectedIds([]);
-      await refresh();
+      await refresh(records.some((record) => selectedIds.includes(record.id) && isEmployeeRecovery(record)));
     },
     onError: (error) =>
       toast.error(errorMessage(error, "Unable to delete selected records.")),

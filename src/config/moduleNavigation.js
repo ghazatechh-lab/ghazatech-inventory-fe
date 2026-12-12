@@ -674,6 +674,7 @@ export const modules = [
         to: "/recovery-centre",
         icon: RotateCcw,
         adminOnly: true,
+        permission: "settings.recovery.view",
       },
     ],
   },
