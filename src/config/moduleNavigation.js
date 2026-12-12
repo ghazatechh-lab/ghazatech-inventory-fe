@@ -154,7 +154,7 @@ export const modules = [
         group: "Transfers",
         to: "/transfers/rack-transfer",
         icon: Rows3,
-        permission: "inventory.transfers.view",
+        permission: "inventory.rack_transfers.view",
       },
     ],
   },

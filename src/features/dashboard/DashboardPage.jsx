@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Activity, ArrowUpRight, Boxes, CalendarDays, CircleAlert,
   Clock3, CreditCard, FileText, PackageCheck,
-  RefreshCw, ShieldCheck, ShoppingBag, Sparkles, TrendingUp, Wallet,
+  RefreshCw, ShieldCheck, ShoppingBag, TrendingUp, Wallet,
 } from "lucide-react";
 import {
   ResponsiveContainer, AreaChart, Area, CartesianGrid, XAxis, YAxis,
@@ -37,22 +37,20 @@ const styles = {
   emerald: "from-emerald-500/15 to-teal-500/5 text-emerald-600 dark:text-emerald-300",
   rose: "from-rose-500/15 to-pink-500/5 text-rose-600 dark:text-rose-300",
 };
-const panel = "rounded-[24px] border border-slate-200/80 bg-white p-5 shadow-[0_10px_36px_-25px_rgba(8,31,70,.30)] dark:border-white/10 dark:bg-white/[0.045] sm:p-6";
+const panel = "min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.045] sm:p-5";
 
 function MetricCard({ metric, value }) {
   const Icon = metric.icon;
   return (
-    <Link to={metric.link} className={`${panel} group relative flex min-w-0 flex-col gap-5 overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:border-sky-300 hover:shadow-xl dark:hover:border-sky-500/30`}>
-      <div className="flex items-start justify-between gap-3">
-        <span className={`rounded-2xl bg-gradient-to-br p-3 ${styles[metric.tone]}`}><Icon className="h-5 w-5" /></span>
-        <ArrowUpRight className="h-4 w-4 text-slate-400 transition-transform group-hover:-translate-y-1 group-hover:translate-x-1" />
+    <Link to={metric.link} className={`${panel} group flex min-w-0 flex-col justify-between gap-3 transition-colors hover:border-blue-400 dark:hover:border-blue-500/40`}>
+      <div className="flex items-center gap-3">
+        <span className={`shrink-0 rounded-xl bg-gradient-to-br p-2.5 ${styles[metric.tone]}`}><Icon className="h-5 w-5" /></span>
+        <p className="min-w-0 flex-1 text-sm font-medium leading-5 text-slate-600 dark:text-slate-300">{metric.label}</p>
+        <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-blue-600" />
       </div>
-      <div className="min-w-0">
-        <p className="text-xs font-medium tracking-wide text-slate-500 dark:text-slate-400">{metric.label}</p>
-        <p className="mt-2 break-words text-[clamp(1.25rem,2vw,1.85rem)] font-bold tracking-tight text-slate-900 dark:text-white" title={String(value)}>
-          {metric.money ? formatMoney(value) : formatNumber(value)}
-        </p>
-      </div>
+      <p className="break-words text-xl font-bold tabular-nums tracking-tight text-slate-900 dark:text-white sm:text-2xl" title={String(value)}>
+        {metric.money ? formatMoney(value) : formatNumber(value)}
+      </p>
     </Link>
   );
 }
@@ -135,29 +133,38 @@ export default function DashboardPage() {
 
   return (
     <div className="ghaza-dashboard w-full min-w-0 space-y-5 pb-3 text-slate-900 dark:text-slate-100">
-      <section className="relative isolate overflow-hidden rounded-[28px] bg-gradient-to-br from-[#061831] via-[#0c3261] to-[#0b5a77] px-6 py-7 text-white shadow-[0_20px_60px_-25px_rgba(6,42,89,.6)] sm:px-9 sm:py-9">
-        <div className="pointer-events-none absolute -right-24 -top-44 h-96 w-96 rounded-full bg-cyan-400/15 blur-3xl" />
-        <div className="pointer-events-none absolute bottom-[-150px] right-[28%] h-72 w-72 rounded-full bg-amber-300/10 blur-3xl" />
-        <div className="relative flex flex-wrap items-end justify-between gap-5">
-          <div className="max-w-2xl">
-            <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold tracking-widest !text-cyan-100"><Sparkles className="h-3.5 w-3.5" /> GHAZATECH · CONTROL CENTER</p>
-            <h1 className="!text-white text-2xl font-bold tracking-tight sm:text-4xl">Welcome back, {userDisplay}</h1>
-            <p className="mt-3 max-w-xl text-sm leading-6 !text-slate-100">Your business command center — performance, financial health, inventory and operations in real time.</p>
-            <div className="mt-5 flex flex-wrap items-center gap-3 text-xs !text-slate-100"><span className="inline-flex items-center gap-1.5"><Activity className="h-3.5 w-3.5 text-emerald-300" /> {data?.scope === "consolidated" ? "Consolidated workspace" : "Branch workspace"}</span>{updated && <span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5" /> Updated {updated}</span>}</div>
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#082a4a] via-[#0d4678] to-[#2e7197] px-5 py-5 text-white shadow-sm sm:px-7">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-widest !text-cyan-100">Business overview</p>
+            <h1 className="!text-white text-2xl font-bold tracking-tight sm:text-3xl">Welcome back, {userDisplay}</h1>
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs !text-slate-100">
+              <span className="inline-flex items-center gap-1.5"><Activity className="h-4 w-4 text-emerald-300" /> {data?.scope === "consolidated" ? "Consolidated workspace" : "Branch workspace"}</span>
+              {updated && <span className="inline-flex items-center gap-1.5"><Clock3 className="h-4 w-4" /> Updated {updated}</span>}
+            </div>
           </div>
-          <button type="button" onClick={() => refetch()} disabled={!canFetch || isFetching} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold !text-white transition hover:bg-white/20 disabled:opacity-60"><RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} /> Refresh data</button>
+          <button type="button" onClick={() => refetch()} disabled={!canFetch || isFetching} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-white/30 bg-white/10 px-4 py-2 text-sm font-semibold !text-white hover:bg-white/20 disabled:opacity-60"><RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} /> Refresh data</button>
         </div>
       </section>
 
       {canFetch && isLoading && <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5" aria-label="Loading dashboard metrics">{Array.from({ length: 5 }, (_, idx) => <div key={idx} className={`${panel} h-40 animate-pulse bg-slate-100/60 dark:bg-white/5`} />)}</div>}
       {isError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/60 bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-400/10 dark:text-amber-200"><span>Dashboard metrics could not be loaded. {error?.response?.status === 403 ? "Your account does not have access to these reports." : "Check your selected branch and backend connection."} You can retry or inspect the dashboard API response.</span><button type="button" className="font-semibold underline" onClick={() => refetch()}>Retry</button></div>}
       {warningItems.length > 0 && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-200">Some live metrics could not be loaded: {warningItems.join(" · ")}. Available sections remain live; check backend logs for the failing query.</div>}
-      {visible.length > 0 && <section aria-label="Business key metrics" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">{visible.map((metric) => <MetricCard key={metric.key} metric={metric} value={kpis[metric.key]} />)}</section>}
+      {visible.length > 0 && <section aria-label="Business key metrics" className="space-y-4">
+        {[{title: "Financial overview", items: visible.filter((metric) => metric.money)}, {title: "Inventory & operations", items: visible.filter((metric) => !metric.money)}].filter((group) => group.items.length > 0).map((group) => (
+          <div key={group.title} className="space-y-2.5">
+            <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">{group.title}</h2>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,215px),1fr))] gap-3">
+              {group.items.map((metric) => <MetricCard key={metric.key} metric={metric} value={kpis[metric.key]} />)}
+            </div>
+          </div>
+        ))}
+      </section>}
 
-      {(chartKeys.length > 0 || branches.length > 0) && <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,1fr)]">
-        {chartKeys.length > 0 && <section className={panel}>
+      {(chartKeys.length > 0 || branches.length > 0) && <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+        {chartKeys.length > 0 && <section className={`${panel} ${!branches.length ? "xl:col-span-2" : ""}`}>
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-lg font-bold tracking-tight">Business performance</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Six-month sales and purchase totals · AED</p></div><TrendingUp className="h-5 w-5 text-sky-500" /></div>
-          <div className="h-[260px] w-full sm:h-[310px]" role="img" aria-label="Sales and purchases over the last six months">
+          <div className="h-[240px] w-full min-w-0 sm:h-[290px]" role="img" aria-label="Sales and purchases over the last six months">
             <ResponsiveContainer width="100%" height="100%"><AreaChart data={trends} margin={{ top: 6, left: -18, right: 8, bottom: 0 }}>
               <defs><linearGradient id="dashboardSales" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#0284c7" stopOpacity={0.28} /><stop offset="95%" stopColor="#0284c7" stopOpacity={0} /></linearGradient><linearGradient id="dashboardPurchases" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#8b5cf6" stopOpacity={0.2} /><stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} /></linearGradient></defs>
               <CartesianGrid strokeDasharray="3 6" stroke="#94a3b8" strokeOpacity={0.22} vertical={false} /><XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: "#94a3b8", fontSize: 11 }} /><YAxis axisLine={false} tickLine={false} tick={{ fill: "#94a3b8", fontSize: 10 }} tickFormatter={(v) => v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v} /><Tooltip content={chartTip} /><Legend iconType="circle" wrapperStyle={{ fontSize: 12, paddingTop: 12 }} />
@@ -168,14 +175,14 @@ export default function DashboardPage() {
         </section>}
         {branches.length > 0 && <section className={`${panel} ${!chartKeys.length ? "xl:col-span-2" : ""}`}>
           <div className="mb-5 flex items-center justify-between gap-2"><div><h2 className="text-lg font-bold">Branch snapshot</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Real-time totals by physical branch</p></div><Boxes className="h-5 w-5 text-amber-500" /></div>
-          <div className="space-y-3">{branches.map((branch) => <div key={branch.source_branch_id || branch.source_branch_code} className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/[0.035]"><div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-bold">{branch.source_branch_name || branch.source_branch_code}</span><span className="shrink-0 rounded-lg bg-white px-2 py-1 text-[10px] font-bold uppercase text-slate-500 dark:bg-white/10">{branch.tax_mode || branch.source_branch_code}</span></div><div className="mt-3 grid grid-cols-2 gap-3 text-xs">{Object.prototype.hasOwnProperty.call(branch, "sales_month") && <div><p className="text-slate-500">Sales</p><p className="mt-1 font-bold">{formatMoney(branch.sales_month)}</p></div>}{Object.prototype.hasOwnProperty.call(branch, "inventory_value") && <div><p className="text-slate-500">Stock value</p><p className="mt-1 font-bold">{formatMoney(branch.inventory_value)}</p></div>}{Object.prototype.hasOwnProperty.call(branch, "purchases_month") && <div><p className="text-slate-500">Purchases</p><p className="mt-1 font-bold">{formatMoney(branch.purchases_month)}</p></div>}{Object.prototype.hasOwnProperty.call(branch, "low_stock_items") && <div><p className="text-slate-500">Low-stock lines</p><p className="mt-1 font-bold">{formatNumber(branch.low_stock_items)}</p></div>}</div></div>)}</div>
+          <div className="space-y-3">{branches.map((branch) => <div key={branch.source_branch_id || branch.source_branch_code} className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 dark:border-white/10 dark:bg-white/[0.035]"><div className="flex items-center justify-between gap-2"><span className="min-w-0 break-words text-sm font-bold">{branch.source_branch_name || branch.source_branch_code}</span><span className="shrink-0 rounded-lg bg-white px-2 py-1 text-[10px] font-bold uppercase text-slate-500 dark:bg-white/10">{branch.tax_mode || branch.source_branch_code}</span></div><div className="mt-3 grid grid-cols-2 gap-3 text-xs">{Object.prototype.hasOwnProperty.call(branch, "sales_month") && <div><p className="text-slate-500">Sales</p><p className="mt-1 font-bold">{formatMoney(branch.sales_month)}</p></div>}{Object.prototype.hasOwnProperty.call(branch, "inventory_value") && <div><p className="text-slate-500">Stock value</p><p className="mt-1 font-bold">{formatMoney(branch.inventory_value)}</p></div>}{Object.prototype.hasOwnProperty.call(branch, "purchases_month") && <div><p className="text-slate-500">Purchases</p><p className="mt-1 font-bold">{formatMoney(branch.purchases_month)}</p></div>}{Object.prototype.hasOwnProperty.call(branch, "low_stock_items") && <div><p className="text-slate-500">Low-stock lines</p><p className="mt-1 font-bold">{formatNumber(branch.low_stock_items)}</p></div>}</div></div>)}</div>
         </section>}
       </div>}
 
       {(stockPie.some((item) => item.value > 0) || (branchSeries.length > 1 && branchSeriesKeys.length > 0)) && <div className="grid min-w-0 gap-5 lg:grid-cols-2">
         {stockPie.some((item) => item.value > 0) && <section className={panel} aria-label="Rack stock allocation chart">
           <div className="mb-3"><h2 className="text-lg font-bold text-slate-900 dark:text-white">Stock allocation health</h2><p className="text-xs text-slate-600 dark:text-slate-400">Actual rack allocation against total on-hand inventory</p></div>
-          <div className="flex flex-col items-center gap-4 sm:flex-row"><div className="h-[215px] w-full min-w-0 sm:w-1/2"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={stockPie} cx="50%" cy="50%" innerRadius={62} outerRadius={90} dataKey="value" paddingAngle={3} stroke="none">{stockPie.map((item, index) => <Cell key={item.name} fill={index ? "#f59e0b" : "#0ea5e9"} />)}</Pie><Tooltip formatter={(v) => formatNumber(v)} /></PieChart></ResponsiveContainer></div><div className="flex-1 space-y-4">{stockPie.map((item, index) => <div key={item.name} className="flex items-center justify-between gap-8 border-b border-slate-100 pb-3 text-sm dark:border-white/10"><span className="flex items-center gap-2 text-slate-700 dark:text-slate-300"><span className="h-2.5 w-2.5 rounded-full" style={{ background: index ? "#f59e0b" : "#0ea5e9" }} />{item.name}</span><strong>{formatNumber(item.value)}</strong></div>)}</div></div>
+          <div className="flex flex-col items-center gap-4 sm:flex-row"><div className="h-[215px] w-full min-w-0 sm:w-1/2"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={stockPie} cx="50%" cy="50%" innerRadius={62} outerRadius={90} dataKey="value" paddingAngle={3} stroke="none">{stockPie.map((item, index) => <Cell key={item.name} fill={index ? "#f59e0b" : "#0ea5e9"} />)}</Pie><Tooltip formatter={(v) => formatNumber(v)} /></PieChart></ResponsiveContainer></div><div className="w-full min-w-0 flex-1 space-y-3">{stockPie.map((item, index) => <div key={item.name} className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3 text-sm dark:border-white/10"><span className="flex items-center gap-2 text-slate-700 dark:text-slate-300"><span className="h-2.5 w-2.5 rounded-full" style={{ background: index ? "#f59e0b" : "#0ea5e9" }} />{item.name}</span><strong>{formatNumber(item.value)}</strong></div>)}</div></div>
         </section>}
         {branchSeries.length > 1 && branchSeriesKeys.length > 0 && <section className={panel} aria-label="Branch comparison chart">
           <div className="mb-3"><h2 className="text-lg font-bold text-slate-900 dark:text-white">Branch performance</h2><p className="text-xs text-slate-600 dark:text-slate-400">Live totals from each authorized physical branch</p></div>
@@ -190,11 +197,11 @@ export default function DashboardPage() {
       <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         {operationalInsights.length > 0 && <section className={panel} aria-label="Operational insights">
           <div className="mb-5 flex items-center justify-between gap-2"><div><h2 className="text-lg font-bold text-slate-900 dark:text-white">Operations intelligence</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Actionable live signals from your accessible modules</p></div><Activity className="h-5 w-5 text-sky-500" /></div>
-          <div className="grid gap-3 sm:grid-cols-2">{operationalInsights.map((insight) => <Link key={insight.key} to={insight.href} className="group rounded-2xl border border-slate-200 bg-slate-50/75 p-4 transition hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-md dark:border-white/10 dark:bg-white/[0.035]"><div className="flex items-start justify-between gap-2"><span className={`h-2.5 w-2.5 rounded-full ${insight.color}`} /><ArrowUpRight className="h-4 w-4 text-slate-400 transition group-hover:text-sky-600" /></div><p className="mt-4 text-xs font-semibold text-slate-600 dark:text-slate-300">{insight.title}</p><p className="mt-1 break-words text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">{insight.kind === "money" ? formatMoney(insight.value) : insight.kind === "percent" ? `${insight.value.toFixed(1)}%` : formatNumber(insight.value)}</p><p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{insight.detail}</p>{insight.kind === "percent" && <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"><div className={`h-full rounded-full ${insight.color}`} style={{ width: `${insight.value}%` }} /></div>}</Link>)}</div>
+          <div className="grid gap-3 sm:grid-cols-2">{operationalInsights.map((insight) => <Link key={insight.key} to={insight.href} className="group rounded-xl border border-slate-200 bg-slate-50/75 p-3 transition-colors hover:border-sky-300 dark:border-white/10 dark:bg-white/[0.035]"><div className="flex items-start justify-between gap-2"><span className={`h-2.5 w-2.5 rounded-full ${insight.color}`} /><ArrowUpRight className="h-4 w-4 text-slate-400 transition group-hover:text-sky-600" /></div><p className="mt-4 text-xs font-semibold text-slate-600 dark:text-slate-300">{insight.title}</p><p className="mt-1 break-words text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">{insight.kind === "money" ? formatMoney(insight.value) : insight.kind === "percent" ? `${insight.value.toFixed(1)}%` : formatNumber(insight.value)}</p><p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{insight.detail}</p>{insight.kind === "percent" && <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"><div className={`h-full rounded-full ${insight.color}`} style={{ width: `${insight.value}%` }} /></div>}</Link>)}</div>
         </section>}
         <section className={`${panel} ${!operationalInsights.length ? "xl:col-span-2" : ""}`} aria-label="Recent business activity">
           <div className="mb-4 flex items-center gap-3"><span className="rounded-xl bg-amber-500/10 p-2.5 text-amber-600 dark:text-amber-300"><Activity className="h-5 w-5" /></span><div><h2 className="text-lg font-bold text-slate-900 dark:text-white">Transaction feed</h2><p className="text-xs text-slate-500 dark:text-slate-400">Latest activity you are authorized to view</p></div></div>
-          {activities.length ? <div className="max-h-[560px] divide-y divide-slate-100 overflow-y-auto dark:divide-white/10">{activities.slice(0, 12).map((item, index) => <Link key={`${item.type}-${item.branch}-${index}`} to={item.url === "/purchases/purchase-orders" ? "/purchases/orders" : item.url} className="group flex items-center gap-3 py-3.5 first:pt-0"><span className={`rounded-xl p-2.5 ${item.type === "sale" ? "bg-sky-500/10 text-sky-600" : "bg-violet-500/10 text-violet-600"}`}>{item.type === "sale" ? <TrendingUp className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{item.label}</p><p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">{item.branch} · {item.at ? new Date(item.at).toLocaleDateString() : ""}</p></div><span className="shrink-0 text-xs font-bold text-slate-800 dark:text-slate-200">{formatMoney(item.amount)}</span></Link>)}</div> : <div className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">No recent transactions in your authorized reporting scope.</div>}
+          {activities.length ? <div className="max-h-[560px] divide-y divide-slate-100 overflow-y-auto dark:divide-white/10">{activities.slice(0, 12).map((item, index) => <Link key={`${item.type}-${item.branch}-${index}`} to={item.url === "/purchases/purchase-orders" ? "/purchases/orders" : item.url} className="group flex items-center gap-3 py-3.5 first:pt-0"><span className={`rounded-xl p-2.5 ${item.type === "sale" ? "bg-sky-500/10 text-sky-600" : "bg-violet-500/10 text-violet-600"}`}>{item.type === "sale" ? <TrendingUp className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{item.label}</p><p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">{item.branch} · {item.at ? new Date(item.at).toLocaleDateString() : ""}</p></div><span className="max-w-[45%] shrink-0 break-words text-right text-xs font-bold tabular-nums text-slate-800 dark:text-slate-200">{formatMoney(item.amount)}</span></Link>)}</div> : <div className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">No recent transactions in your authorized reporting scope.</div>}
         </section>
       </div>
     </div>

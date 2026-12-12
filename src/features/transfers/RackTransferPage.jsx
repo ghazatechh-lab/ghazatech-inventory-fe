@@ -1,14 +1,13 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, ArrowRight, Boxes, RefreshCcw } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Boxes, RefreshCcw, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import api, { unwrap, getApiErrorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { useActiveBranchFilter } from "@/hooks/useActiveBranchFilter";
 import { useDebouncedValue } from "@/hooks/useDebounce";
-import { SearchInput } from "@/components/common/SearchInput";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,14 +22,25 @@ const branchConfig = (branch, params = {}) => ({ params: { branch, ...params }, 
 export default function RackTransferPage() {
   const { branchId } = useActiveBranchFilter();
   const { user } = useAuth();
-  return <RackTransferWorkspace key={String(branchId)} activeBranchId={branchId} canCreate={hasPermission(user, "inventory.transfers.create")} />;
+  return <RackTransferWorkspace key={String(branchId)} activeBranchId={branchId} canViewStockTransfers={hasPermission(user, "inventory.transfers.view")} canCreate={hasPermission(user, "inventory.rack_transfers.create")} />;
 }
 
-function RackTransferWorkspace({ activeBranchId, canCreate }) {
+function RackTransferWorkspace({ activeBranchId, canCreate, canViewStockTransfers }) {
   const queryClient = useQueryClient();
   const [manualBranch, setManualBranch] = React.useState("");
   const [search, setSearch] = React.useState("");
   const [page, setPage] = React.useState(1);
+  const [productLabel, setProductLabel] = React.useState("");
+  const [productOpen, setProductOpen] = React.useState(false);
+  const productPickerRef = React.useRef(null);
+  const productInputRef = React.useRef(null);
+  React.useEffect(() => {
+    const closeOutside = (event) => {
+      if (!productPickerRef.current?.contains(event.target)) setProductOpen(false);
+    };
+    document.addEventListener("mousedown", closeOutside);
+    return () => document.removeEventListener("mousedown", closeOutside);
+  }, []);
   const [productId, setProductId] = React.useState("");
   const [stockId, setStockId] = React.useState("");
   const [sourceId, setSourceId] = React.useState("");
@@ -49,7 +59,7 @@ function RackTransferWorkspace({ activeBranchId, canCreate }) {
   const branch = branches.some((item) => String(item.id) === manualBranch) ? manualBranch : String(activePhysical?.id || "");
   const productsQuery = useQuery({
     queryKey: ["rack-transfer", "products", branch, debouncedSearch, page],
-    enabled: Boolean(branch),
+    enabled: Boolean(branch && productOpen),
     queryFn: async () => unwrap(await api.get(endpoint, branchConfig(branch, { search: debouncedSearch, page }))),
   });
   const detailsQuery = useQuery({
@@ -73,7 +83,7 @@ function RackTransferWorkspace({ activeBranchId, canCreate }) {
     Number.isSafeInteger(amount) && amount > 0 && amount <= Number(source.available_quantity));
 
   const clearLocations = () => { setSourceId(""); setDestinationId(""); setQuantity(""); setConfirmation(null); };
-  const clearProduct = () => { setProductId(""); setStockId(""); clearLocations(); setReceipt(null); };
+  const clearProduct = () => { setProductId(""); setProductLabel(""); setStockId(""); clearLocations(); setReceipt(null); };
   const mutation = useMutation({
     mutationFn: async ({ sourceLabel, destinationLabel, ...payload }) =>
       unwrap(await api.post(endpoint, payload, branchConfig(payload.branch))),
@@ -118,7 +128,7 @@ function RackTransferWorkspace({ activeBranchId, canCreate }) {
               <p className="mt-2 max-w-2xl text-sm !text-slate-100">Move existing stock between racks in the same physical branch and warehouse.</p>
             </div>
           </div>
-          <Button asChild variant="outline" className="border-white/30 bg-white/10 !text-white hover:bg-white/20"><Link to="/transfers">Stock Transfer <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>
+          {canViewStockTransfers && (<Button asChild variant="outline" className="border-white/30 bg-white/10 !text-white hover:bg-white/20"><Link to="/transfers">Stock Transfer <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>)}
         </div>
       </section>
       {!canCreate && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">You have view access only. Transfer creation permission is required to move stock.</p>}
@@ -126,23 +136,33 @@ function RackTransferWorkspace({ activeBranchId, canCreate }) {
         <h2 className="text-lg font-bold">Select stock</h2>
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <div><Label htmlFor="rack-transfer-branch">Physical branch</Label>
-            <select id="rack-transfer-branch" className={selectClass} value={branch} disabled={busy || branchesQuery.isLoading} onChange={(event) => { setManualBranch(event.target.value); setPage(1); setSearch(""); clearProduct(); }}>
+            <select id="rack-transfer-branch" className={selectClass} value={branch} disabled={busy || branchesQuery.isLoading} onChange={(event) => { setManualBranch(event.target.value); setPage(1); setSearch(""); setProductOpen(false); clearProduct(); }}>
               <option value="" disabled>Select VAT or NON-VAT branch</option>
               {branches.map((item) => <option key={item.id} value={String(item.id)}>{item.branch_code} — {item.branch_name}</option>)}
             </select>
             {branchesQuery.isError && <p className="mt-2 text-sm text-red-600">{getApiErrorMessage(branchesQuery.error, "Unable to load branches.")}</p>}
             {!branch && !branchesQuery.isLoading && !branchesQuery.isError && <p className="mt-2 text-xs text-muted-foreground">Choose a physical branch. Consolidated inventory is read-only.</p>}
           </div>
-          <div><Label>Search products</Label><div className="mt-2"><SearchInput value={search} onChange={(value) => { if (!busy) { setSearch(value); setPage(1); clearProduct(); } }} placeholder="Search product name, SKU or barcode" /></div></div>
-          <div><Label htmlFor="rack-transfer-product">Product</Label>
-            <select id="rack-transfer-product" className={selectClass} value={productId} disabled={!branch || busy || productsQuery.isFetching || search !== debouncedSearch} onChange={(event) => { setProductId(event.target.value); setStockId(""); clearLocations(); setReceipt(null); }}>
-              <option value="">{productsQuery.isFetching ? "Loading products…" : "Select product"}</option>
-              {(productsQuery.data?.products || []).map((item) => <option key={item.id} value={String(item.id)}>{item.product_name} — {item.sku}</option>)}
-            </select>
-            {productsQuery.isError ? <p className="mt-2 text-sm text-red-600">{getApiErrorMessage(productsQuery.error, "Unable to load products.")}</p> : branch && !productsQuery.isFetching && !productsQuery.data?.products?.length ? <p className="mt-2 text-xs text-muted-foreground">No matching products.</p> : null}
-            {(page > 1 || productsQuery.data?.has_next) && <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-              <Button size="sm" variant="outline" disabled={busy || page <= 1 || productsQuery.isFetching} onClick={() => { clearProduct(); setPage((n) => n - 1); }}>Previous</Button><span>Page {page}</span>
-              <Button size="sm" variant="outline" disabled={busy || !productsQuery.data?.has_next || productsQuery.isFetching} onClick={() => { clearProduct(); setPage((n) => n + 1); }}>Next</Button>
+          <div ref={productPickerRef} className="relative min-w-0" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setProductOpen(false); }} onKeyDown={(event) => { if (event.key === "Escape") { setProductOpen(false); productInputRef.current?.focus(); setProductOpen(false); } }}>
+            <Label htmlFor="rack-transfer-product">Product</Label>
+            <div className="relative mt-2">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input ref={productInputRef} id="rack-transfer-product" className="h-11 pl-9 pr-10" autoComplete="off"
+                value={productId ? productLabel : search} disabled={!branch || busy}
+                placeholder={branch ? "Search and select product" : "Select a physical branch first"}
+                aria-expanded={productOpen && !busy && Boolean(branch)} aria-controls="rack-transfer-product-results"
+                onFocus={() => setProductOpen(true)} onClick={() => setProductOpen(true)}
+                onChange={(event) => { clearProduct(); setSearch(event.target.value); setPage(1); setProductOpen(true); }} />
+              {(productId || search) && <button type="button" aria-label="Clear product" disabled={busy} className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:bg-accent" onClick={() => { clearProduct(); setSearch(""); setPage(1); productInputRef.current?.focus(); setProductOpen(true); }}><X className="h-4 w-4" /></button>}
+            </div>
+            {productOpen && branch && !busy && <div id="rack-transfer-product-results" className="absolute left-0 right-0 z-50 mt-1 overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-lg">
+              <div className="max-h-64 overflow-y-auto p-1">
+                {productsQuery.isFetching || search !== debouncedSearch ? <p className="px-3 py-4 text-center text-sm text-muted-foreground">Loading products…</p> : productsQuery.isError ? <p className="px-3 py-4 text-sm text-red-600">{getApiErrorMessage(productsQuery.error, "Unable to load products.")}</p> : (productsQuery.data?.products || []).length ? (productsQuery.data.products).map((item) => <button type="button" key={item.id} onMouseDown={(event) => event.preventDefault()} onClick={() => { setProductId(String(item.id)); setProductLabel(`${item.product_name} — ${item.sku}`); setStockId(""); clearLocations(); setReceipt(null); setProductOpen(false); }} className={`flex w-full flex-col rounded-sm px-3 py-2 text-left text-sm hover:bg-accent focus-visible:bg-accent ${String(item.id) === productId ? "bg-accent" : ""}`}><span className="font-medium">{item.product_name}</span><span className="text-xs text-muted-foreground">{item.sku}</span></button>) : <p className="px-3 py-4 text-center text-sm text-muted-foreground">No matching products.</p>}
+              </div>
+              {(page > 1 || productsQuery.data?.has_next) && <div className="flex items-center justify-between gap-2 border-t p-2 text-xs text-muted-foreground">
+                <Button type="button" size="sm" variant="outline" disabled={page <= 1 || productsQuery.isFetching || search !== debouncedSearch} onClick={() => setPage((n) => n - 1)}>Previous</Button><span>Page {page}</span>
+                <Button type="button" size="sm" variant="outline" disabled={!productsQuery.data?.has_next || productsQuery.isFetching || search !== debouncedSearch} onClick={() => setPage((n) => n + 1)}>Next</Button>
+              </div>}
             </div>}
           </div>
           <div><Label htmlFor="rack-transfer-stock">Variant / warehouse</Label>

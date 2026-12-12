@@ -28,6 +28,7 @@ const rules = [
   [/^\/inventory\/movements(\/|$)/, "inventory.movements.view"],
   [/^\/inventory\/adjustments(\/|$)/, "inventory.adjustments.view"],
   [/^\/inventory\/low-stock(\/|$)/, "inventory.stock.view"],
+  [/^\/transfers\/rack-transfer(\/|$)/, "inventory.rack_transfers.view"],
   [/^\/transfers\/new(\/|$)/, "inventory.transfers.create"],
   [/^\/transfers\/[^/]+\/edit(\/|$)/, "inventory.transfers.edit"],
   [/^\/transfers(\/|$)/, "inventory.transfers.view"],

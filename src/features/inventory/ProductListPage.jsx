@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import "./product-directory.css";
 import { Link, useSearchParams } from "react-router-dom";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -142,8 +143,11 @@ export default function ProductListPage() {
   const search = searchParams.get("search") || "";
   const brand = searchParams.get("brand") || "";
   const category = searchParams.get("category") || "";
+  const rawStatus = searchParams.get("status");
+  const status = ["active", "inactive"].includes(rawStatus) ? rawStatus : "";
   const debouncedSearch = useDebouncedValue(search, 350);
   const catalogueFilterParams = {
+    is_active: status === "active" ? "true" : status === "inactive" ? "false" : undefined,
     brand: brand && !brand.startsWith("name:") ? brand : undefined,
     category: category && !category.startsWith("name:") ? category : undefined,
     brand_name: brand.startsWith("name:") ? brand.slice(5) : undefined,
@@ -203,7 +207,7 @@ export default function ProductListPage() {
   );
 
   const productsQuery = useInfiniteQuery({
-    queryKey: ["products", isAllBranches ? "all-branches" : branchId, pageSize, debouncedSearch, brand, category],
+    queryKey: ["products", isAllBranches ? "all-branches" : branchId, pageSize, debouncedSearch, brand, category, status],
     initialPageParam: 1,
     queryFn: async ({ pageParam }) => unwrap(
       await api.get("/products/", {
@@ -231,6 +235,7 @@ export default function ProductListPage() {
       debouncedSearch,
       brand,
       category,
+      status,
     ],
     enabled: false,
     queryFn: async () =>
@@ -265,9 +270,9 @@ export default function ProductListPage() {
         (total, item) => total + getAvailableQuantity(item),
         0,
       ),
-      filtered: Boolean(search || brand || category),
+      filtered: Boolean(search || brand || category || status),
     };
-  }, [productData.results, search, brand, category]);
+  }, [productData.results, search, brand, category, status]);
 
   const exportProducts = async () => {
     try {
@@ -367,19 +372,21 @@ export default function ProductListPage() {
     {
       key: "product",
       header: "Product",
+      className: "product-directory-name-column",
+      sortValue: (product) => product.product_name,
       cell: (product) => {
         const image = getProductImage(product);
 
         return (
-          <div className="group flex items-center gap-3">
+          <div className="group flex min-w-0 items-center gap-2.5">
             {image ? (
               <img
                 src={image}
                 alt={product.product_name || "Product"}
-                className="h-12 w-12 rounded-xl object-cover ring-1 ring-slate-200 transition group-hover:scale-[1.03] dark:ring-white/10"
+                className="h-10 w-10 shrink-0 rounded-lg object-cover ring-1 ring-slate-200 transition group-hover:scale-[1.03] dark:ring-white/10"
               />
             ) : (
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 ring-1 ring-slate-200 dark:bg-white/[0.04] dark:ring-white/10">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 ring-1 ring-slate-200 dark:bg-white/[0.04] dark:ring-white/10">
                 <Package className="h-4 w-4 text-slate-500" />
               </div>
             )}
@@ -387,16 +394,20 @@ export default function ProductListPage() {
             <div className="min-w-0">
               <Link
                 to={getProductDetailUrl(product, isAllBranches)}
-                className="block truncate font-bold text-slate-900 transition hover:text-blue-600 hover:underline focus-visible:rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 dark:text-white dark:hover:text-blue-400"
+                className="block whitespace-normal break-words font-semibold leading-snug text-slate-900 transition hover:text-blue-600 hover:underline focus-visible:rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 dark:text-white dark:hover:text-blue-400"
                 title={`View ${product.product_name}`}
               >
                 {product.product_name}
               </Link>
 
-              <div className="mt-0.5 flex items-center gap-2 text-[10px] text-slate-500">
-                <BarcodeIcon className="h-3 w-3" />
-                {product.barcode || "No barcode"}
+              <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 break-all">
+                SKU: {product.sku || "—"}
               </div>
+              {product.barcode && product.barcode !== product.sku && (
+                <div className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 break-all">
+                  <BarcodeIcon className="h-3 w-3 shrink-0" />{product.barcode}
+                </div>
+              )}
             </div>
           </div>
         );
@@ -405,17 +416,22 @@ export default function ProductListPage() {
     {
       key: "brand",
       header: "Brand",
+      align: "left",
+      sortValue: (product) => getRelatedName(product.brand, product.brand_name),
       cell: (product) => getRelatedName(product.brand, product.brand_name),
     },
     {
       key: "category",
       header: "Category",
+      align: "left",
+      sortValue: (product) => getRelatedName(product.category, product.category_name),
       cell: (product) =>
         getRelatedName(product.category, product.category_name),
     },
     {
       key: "branch",
       header: "Branch",
+      sortValue: (product) => product.branch_code || product.branch_name,
       cell: (product) => product.branch_code || product.branch_name || "—",
     },
     {
@@ -428,17 +444,14 @@ export default function ProductListPage() {
       ),
     },
     {
-      key: "created_by_username",
-      header: "Added By",
-      cell: (product) => product.created_by_username || "—",
-    },
-    {
       key: "available_qty",
       header: "Available Qty",
       align: "right",
+      sortType: "quantity",
+      sortValue: getAvailableQuantity,
       cell: (product) => (
         <div className="text-right">
-          <span className="font-numeric font-medium text-slate-200">
+          <span className={`font-numeric font-semibold ${getAvailableQuantity(product) > 0 ? "text-slate-900 dark:text-slate-100" : "text-slate-500 dark:text-slate-400"}`}>
             {getAvailableQuantity(product)}
           </span>
 
@@ -453,8 +466,9 @@ export default function ProductListPage() {
     {
       key: "rack_location",
       header: "Rack",
+      sortValue: (product) => product.rack_code || product.rack_name,
       cell: (product) => (
-        <span className="font-numeric text-xs font-bold text-slate-200">
+        <span className="font-numeric text-xs font-semibold text-slate-700 dark:text-slate-200">
           {product.rack_code || product.rack_name || "—"}
         </span>
       ),
@@ -462,11 +476,16 @@ export default function ProductListPage() {
     {
       key: "is_active",
       header: "Status",
+      align: "center",
+      sortType: "boolean",
       cell: (product) => (
-        <StatusBadge
-          status={product.is_active ? "ACTIVE" : "INACTIVE"}
-          label={product.is_active ? "Active" : "Inactive"}
-        />
+        <span className="product-directory-status inline-flex min-w-[88px] justify-center whitespace-nowrap">
+          <StatusBadge
+            status={product.is_active === true ? "ACTIVE" : product.is_active === false ? "INACTIVE" : "UNKNOWN"}
+            label={product.is_active === true ? "Active" : product.is_active === false ? "Inactive" : "Unknown"}
+            className="min-w-[76px] justify-center"
+          />
+        </span>
       ),
     },
     {
@@ -474,7 +493,7 @@ export default function ProductListPage() {
       header: "Actions",
       align: "right",
       cell: (product) => (
-        <div className="flex justify-end gap-1">
+        <div className="product-directory-actions flex justify-end gap-1">
           <>
           <Button
             asChild
@@ -482,6 +501,7 @@ export default function ProductListPage() {
             variant="ghost"
             size="icon"
             title="View product"
+            aria-label="View product"
           >
             <Link to={getProductDetailUrl(product, isAllBranches)}>
               <Eye className="h-4 w-4" />
@@ -494,6 +514,7 @@ export default function ProductListPage() {
             variant="ghost"
             size="icon"
             title="Edit product"
+            aria-label="Edit product"
           >
             <Link to={`${getProductDetailUrl(product, isAllBranches).split("?")[0]}/edit?branch=${encodeURIComponent(product.source_branch_id || product.branch_id || product.branch)}`}>
               <Pencil className="h-4 w-4" />
@@ -505,6 +526,7 @@ export default function ProductListPage() {
             variant="ghost"
             size="icon"
             title="Delete product"
+            aria-label="Delete product"
             className="text-red-400 hover:bg-red-500/10 hover:text-red-300"
             onClick={() => setDeleteTarget(product)}
             disabled={deleteMutation.isPending}
@@ -729,7 +751,7 @@ export default function ProductListPage() {
         </div>
       )}
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950/70">
+      <section className="product-directory rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-950/70">
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-slate-950 dark:text-white">
@@ -741,8 +763,8 @@ export default function ProductListPage() {
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap gap-3">
-          <div className="min-w-[240px] flex-1">
+        <div className="product-directory-filters mb-4 flex flex-wrap items-center gap-3">
+          <div className="min-w-0 flex-1 basis-[240px]">
             <SearchInput
               value={search}
               onChange={(value) => updateParam("search", value)}
@@ -756,7 +778,7 @@ export default function ProductListPage() {
               updateParam("brand", value === "all" ? "" : value)
             }
           >
-            <SelectTrigger className="h-9 w-44 border-white/10 bg-white/[0.02] text-sm">
+            <SelectTrigger className="h-10 w-full sm:w-44 border-slate-200 bg-white text-sm dark:border-white/10 dark:bg-slate-900">
               <SelectValue placeholder="All brands" />
             </SelectTrigger>
 
@@ -777,7 +799,7 @@ export default function ProductListPage() {
               updateParam("category", value === "all" ? "" : value)
             }
           >
-            <SelectTrigger className="h-9 w-48 border-white/10 bg-white/[0.02] text-sm">
+            <SelectTrigger className="h-10 w-full sm:w-48 border-slate-200 bg-white text-sm dark:border-white/10 dark:bg-slate-900">
               <SelectValue placeholder="All categories" />
             </SelectTrigger>
 
@@ -792,11 +814,22 @@ export default function ProductListPage() {
             </SelectContent>
           </Select>
 
-          {(search || brand || category) && (
+          <Select value={status || "all"} onValueChange={(value) => updateParam("status", value === "all" ? "" : value)}>
+            <SelectTrigger className="h-10 w-full sm:w-40 border-slate-200 bg-white text-sm dark:border-white/10 dark:bg-slate-900">
+              <SelectValue placeholder="All statuses" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="active">Active</SelectItem>
+              <SelectItem value="inactive">Inactive</SelectItem>
+            </SelectContent>
+          </Select>
+
+          {(search || brand || category || status) && (
             <Button
               type="button"
               variant="outline"
-              className="h-9"
+              className="h-10"
               onClick={() => setSearchParams({ page: "1" })}
             >
               Clear filters
@@ -807,6 +840,8 @@ export default function ProductListPage() {
         <DataTable
           columns={columns}
           showAuditColumns={false}
+          error={productsQuery.isError ? productsQuery.error : null}
+          onRetry={() => productsQuery.refetch()}
           data={productData.results}
           isLoading={
             productsQuery.isLoading ||

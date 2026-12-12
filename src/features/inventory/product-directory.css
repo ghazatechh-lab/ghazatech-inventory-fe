@@ -1,0 +1,29 @@
+/* Product directory only: keep shared DataTable behavior unchanged. */
+@media screen {
+  .product-directory { min-width: 0; }
+  .product-directory .ghaza-data-table { border-radius: 10px; box-shadow: none; }
+  .product-directory .ghaza-data-table table { min-width: 920px; width: 100%; table-layout: auto; }
+  .product-directory .ghaza-data-table table > thead th { padding: 9px 10px; height: 42px; }
+  .product-directory .ghaza-data-table table > tbody > tr > td { padding: 9px 10px; vertical-align: middle; }
+  .product-directory .product-directory-name-column { width: 28%; min-width: 210px; max-width: 340px; }
+  .product-directory .product-directory-actions > :is(a,button) { width: 32px; height: 32px; flex-shrink: 0; border-radius: 6px; }
+  /* Keep all catalogue filters on one desktop row, including Clear filters. */
+  .product-directory .product-directory-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .product-directory .product-directory-filters > div:first-child { flex: 1 1 240px; min-width: 0; }
+  .product-directory .product-directory-filters > button[role="combobox"] {
+    flex: 0 1 160px;
+    width: 160px !important;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .product-directory .product-directory-filters > button[role="combobox"] > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .product-directory .product-directory-filters > button[role="combobox"] > svg { flex-shrink: 0; }
+  .product-directory .product-directory-filters > button:not([role="combobox"]) { flex: 0 0 auto; white-space: nowrap; }
+  .product-directory .product-directory-filters > button,
+  .product-directory .product-directory-filters input { height: 40px; min-height: 40px; }
+  @media (max-width: 640px) {
+    .product-directory { padding: 12px; }
+    .product-directory .product-directory-filters > div:first-child,
+    .product-directory .product-directory-filters > button { flex: 1 1 100%; width: 100% !important; }
+  }
+}
