@@ -1149,10 +1149,6 @@ export default function ProductFormPage() {
               <div className="mb-4">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-blue-100">Branch selection</h3>
 
-                <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                  Select the physical branch before choosing suppliers and
-                  product details. Rack locations are assigned for that branch.
-                </p>
               </div>
 
               {!isEdit ? (
@@ -1178,10 +1174,11 @@ export default function ProductFormPage() {
                       </option>
                     ))}
                   </select>
-                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
-                    {branchesError ? "Unable to load your branch options. Refresh or contact your administrator." : !branchesLoading && !physicalBranches.length ? "No active physical branch is assigned. Contact your administrator." : "Only VAT and NON-VAT physical branches are available."}
-                    Suppliers, brands, categories and racks load for the selected branch.
-                  </p>
+                  {(branchesError || (!branchesLoading && !physicalBranches.length)) && (
+                    <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
+                      {branchesError ? "Unable to load your branch options. Refresh or contact your administrator." : "No active physical branch is assigned. Contact your administrator."}
+                    </p>
+                  )}
                 </div>
               ) : (
                 <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-700 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-300">

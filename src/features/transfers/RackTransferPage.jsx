@@ -1,7 +1,6 @@
 import React from "react";
-import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, ArrowRight, Boxes, RefreshCcw, Search, X } from "lucide-react";
+import { ArrowLeftRight, ArrowLeft, Plus, Boxes, RefreshCcw, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import api, { unwrap, getApiErrorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -22,10 +21,52 @@ const branchConfig = (branch, params = {}) => ({ params: { branch, ...params }, 
 export default function RackTransferPage() {
   const { branchId } = useActiveBranchFilter();
   const { user } = useAuth();
-  return <RackTransferWorkspace key={String(branchId)} activeBranchId={branchId} canViewStockTransfers={hasPermission(user, "inventory.transfers.view")} canCreate={hasPermission(user, "inventory.rack_transfers.create")} />;
+  return <RackTransferRegister key={String(branchId)} activeBranchId={branchId} canCreate={hasPermission(user, "inventory.rack_transfers.create")} />;
 }
 
-function RackTransferWorkspace({ activeBranchId, canCreate, canViewStockTransfers }) {
+function RackTransferRegister({ activeBranchId, canCreate }) {
+  const [creating, setCreating] = React.useState(false);
+  const [search, setSearch] = React.useState("");
+  const [page, setPage] = React.useState(1);
+  const [selected, setSelected] = React.useState(null);
+  const debounced = useDebouncedValue(search, 300);
+  const branchesQuery = useQuery({
+    queryKey: ["rack-transfer", "branches", activeBranchId],
+    queryFn: async () => unwrap(await api.get(endpoint, { skipGlobalErrorToast: true })),
+  });
+  const branches = branchesQuery.data?.branches || [];
+  const physical = branches.find(b => String(b.id) === String(activeBranchId));
+  const scope = physical?.id;
+  const history = useQuery({
+    queryKey: ["rack-transfer", "history", activeBranchId, scope, debounced, page],
+    enabled: branchesQuery.isSuccess && !creating,
+    queryFn: async () => unwrap(await api.get(endpoint, { params: { history: 1, history_branch: scope, search: debounced || undefined, page, page_size: 12 }, skipGlobalErrorToast: true })),
+  });
+  if (creating && canCreate) return <RackTransferWorkspace activeBranchId={activeBranchId} canCreate={canCreate} onBack={() => { setCreating(false); setPage(1); setSelected(null); }} />;
+  const data = history.data;
+  const rows = data?.results || [];
+  const loading = branchesQuery.isLoading || history.isLoading;
+  const error = branchesQuery.error || history.error;
+  const formatDate = value => value ? new Date(value).toLocaleString() : "—";
+  const gold = "bg-amber-400 !text-slate-950 hover:bg-amber-300 font-semibold";
+  return <div className="w-full space-y-6 pb-10">
+    <section className="rounded-3xl border border-slate-200/20 bg-gradient-to-r from-[#082a4a] via-[#0d4678] to-[#2e7197] px-6 py-6 text-white shadow-xl">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-start gap-4"><div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-amber-300/35 bg-amber-300/10 text-amber-300"><ArrowLeftRight className="h-7 w-7" /></div><div><p className="text-xs font-bold uppercase tracking-[0.18em] !text-sky-200">Inventory logistics</p><h1 className="mt-1 text-2xl font-extrabold !text-white sm:text-3xl">Rack Transfers</h1><p className="mt-2 text-sm !text-slate-100">Review completed rack movements and transfer stock within a physical branch.</p></div></div>
+        <div className="flex flex-wrap gap-2"><Button type="button" className={gold} disabled={history.isFetching || branchesQuery.isFetching} onClick={() => { branchesQuery.refetch(); if (branchesQuery.isSuccess) history.refetch(); }}><RefreshCcw className="mr-2 h-4 w-4" />Refresh</Button>{canCreate && <Button type="button" className={gold} onClick={() => setCreating(true)}><Plus className="mr-2 h-4 w-4" />New Transfer</Button>}</div>
+      </div>
+    </section>
+    <div className="grid gap-4 sm:grid-cols-3">{[["Completed transfers", data?.count], ["Units moved", data?.total_quantity], ["Branches involved", data?.branch_count]].map(([label, value]) => <section key={label} className={panelClass}><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-bold tabular-nums">{value ?? "—"}</p><p className="mt-1 text-xs text-muted-foreground">Matching current filters</p></section>)}</div>
+    <section className={panelClass}>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold">Transfer Register</h2><p className="mt-1 text-xs text-muted-foreground">{physical ? physical.branch_name : "Accessible physical branches"}</p></div><div className="relative w-full sm:w-80"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><Input className="pl-9" aria-label="Search transfers" placeholder="Search product, rack, branch or user…" value={search} onChange={e => { setSearch(e.target.value); setPage(1); setSelected(null); }}/></div></div>
+      {error ? <div role="alert" className="rounded-lg border p-4 text-sm text-red-600">{getApiErrorMessage(error, "Unable to load rack transfer history.")}</div> : <div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[1000px] text-left text-sm"><thead className="bg-slate-50 text-xs text-muted-foreground dark:bg-white/5"><tr>{["Transfer #", "Product", "Branch", "From rack", "To rack", "Qty", "Performed by", "Date", "Status", "Actions"].map(label => <th key={label} className="whitespace-nowrap px-3 py-3 font-semibold">{label}</th>)}</tr></thead><tbody>{loading ? <tr><td colSpan={10} className="p-6 text-center text-muted-foreground">Loading transfers…</td></tr> : rows.length ? rows.map(row => <tr key={row.id} className="border-t"><td className="px-3 py-3 font-semibold">{row.reference}</td><td className="px-3 py-3"><p className="font-medium">{row.product_name || `Product #${row.product_id ?? "—"}`}</p><p className="text-xs text-muted-foreground">{row.sku || row.description}</p></td><td className="px-3 py-3">{row.branch_code}</td><td className="px-3 py-3">{row.source}</td><td className="px-3 py-3">{row.destination}</td><td className="px-3 py-3 font-semibold tabular-nums">{row.quantity}</td><td className="px-3 py-3">{row.actor}</td><td className="px-3 py-3 whitespace-nowrap">{formatDate(row.created_at)}</td><td className="px-3 py-3"><span className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">Completed</span></td><td className="px-3 py-3"><Button type="button" variant="outline" size="sm" onClick={() => setSelected(row)}>View</Button></td></tr>) : <tr><td colSpan={10} className="p-8 text-center text-muted-foreground">No rack transfers recorded.</td></tr>}</tbody></table></div>}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground"><span>{data?.count ?? 0} matching transfers</span><div className="flex items-center gap-2"><Button variant="outline" size="sm" disabled={page <= 1 || history.isFetching} onClick={() => { setPage(n => n-1); setSelected(null); }}>Previous</Button><span>Page {page}</span><Button variant="outline" size="sm" disabled={!data?.has_next || history.isFetching} onClick={() => { setPage(n => n+1); setSelected(null); }}>Next</Button></div></div>
+    </section>
+    {selected && <section className={panelClass}><div className="flex items-center justify-between gap-3"><h2 className="font-bold">Transfer details · {selected.reference}</h2><Button variant="ghost" size="sm" onClick={() => setSelected(null)}><X className="h-4 w-4"/>Close</Button></div><p className="mt-2 text-sm">{selected.description}</p><div className="mt-4 grid gap-3 sm:grid-cols-3">{[["Source balance", `${selected.source_before ?? "—"} → ${selected.source_after ?? "—"}`], ["Destination balance", `${selected.destination_before ?? "—"} → ${selected.destination_after ?? "—"}`], ["Physical stock", selected.physical_quantity ?? "—"], ["Warehouse", selected.warehouse || "—"], ["Performed by", selected.actor], ["Date", formatDate(selected.created_at)]].map(([label,value]) => <div key={label} className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 font-semibold">{value}</p></div>)}</div></section>}
+  </div>;
+}
+
+function RackTransferWorkspace({ activeBranchId, canCreate, onBack }) {
   const queryClient = useQueryClient();
   const [manualBranch, setManualBranch] = React.useState("");
   const [search, setSearch] = React.useState("");
@@ -100,7 +141,9 @@ function RackTransferWorkspace({ activeBranchId, canCreate, canViewStockTransfer
         queryClient.invalidateQueries({ queryKey: ["stock-adjustment-options"] }),
         queryClient.invalidateQueries({ queryKey: ["rack-allocations"] }),
       ]);
+      await queryClient.invalidateQueries({ queryKey: ["rack-transfer", "history"] });
       toast.success("Rack transfer completed. Physical stock is unchanged.");
+      onBack();
     },
     onError: (error) => {
       setConfirmation(null);
@@ -128,7 +171,7 @@ function RackTransferWorkspace({ activeBranchId, canCreate, canViewStockTransfer
               <p className="mt-2 max-w-2xl text-sm !text-slate-100">Move existing stock between racks in the same physical branch and warehouse.</p>
             </div>
           </div>
-          {canViewStockTransfers && (<Button asChild variant="outline" className="border-white/30 bg-white/10 !text-white hover:bg-white/20"><Link to="/transfers">Stock Transfer <ArrowRight className="ml-2 h-4 w-4" /></Link></Button>)}
+          <Button type="button" disabled={busy} onClick={onBack} className="bg-amber-400 !text-slate-950 hover:bg-amber-300"><ArrowLeft className="mr-2 h-4 w-4" />Back to transfers</Button>
         </div>
       </section>
       {!canCreate && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">You have view access only. Transfer creation permission is required to move stock.</p>}
