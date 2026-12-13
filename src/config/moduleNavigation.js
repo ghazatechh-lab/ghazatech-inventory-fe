@@ -1,4 +1,5 @@
 import {
+  Barcode,
   BadgeDollarSign,
   Banknote,
   BarChart3,
@@ -109,6 +110,13 @@ export const modules = [
         label: "Products",
         to: "/inventory/products",
         icon: Package,
+        permission: "inventory.products.view",
+      },
+      {
+        id: "inventory-barcodes",
+        label: "Barcode Printing",
+        to: "/inventory/barcodes",
+        icon: Barcode,
         permission: "inventory.products.view",
       },
       {

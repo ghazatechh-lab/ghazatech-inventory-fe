@@ -2,7 +2,7 @@ import React from "react";
 import { Download, Printer } from "lucide-react";
 
 // Code 39 supports uppercase A-Z, 0-9 and - . space $ / + %.
-// No separate barcode value is generated: the product SKU is encoded directly.
+// Keep existing Code 39 labels; use Code 128 B for other printable ASCII SKUs.
 const PATTERNS = {
   "0": "nnnwwnwnn", "1": "wnnwnnnnw", "2": "nnwwnnnnw",
   "3": "wnwwnnnnn", "4": "nnnwwnnnw", "5": "wnnwwnnnn",
@@ -21,7 +21,7 @@ const PATTERNS = {
   "%": "nnnwnwnwn", "*": "nwnnwnwnn",
 };
 
-const SIZES = [
+export const SIZES = [
   { value: "297x210", label: "297 × 210 mm (A4 landscape)", w: 297, h: 210 },
   { value: "297x105", label: "297 × 105 mm (Half A4 landscape)", w: 297, h: 105 },
   { value: "50x30", label: "50 × 30 mm (Standard)", w: 50, h: 30 },
@@ -34,11 +34,10 @@ const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => 
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
 })[char]);
 
-function encodeBarcode(value) {
-  const text = String(value || "").trim().toUpperCase();
+function encodeCode39(text) {
   if (!text || [...text].some((char) => !PATTERNS[char] || char === "*")) return null;
   const bars = [];
-  let x = 12;
+  let x = 20;
   for (const char of `*${text}*`) {
     const pattern = PATTERNS[char];
     for (let i = 0; i < pattern.length; i += 1) {
@@ -48,7 +47,32 @@ function encodeBarcode(value) {
     }
     x += 2;
   }
-  return { text, bars, width: x + 10 };
+  return { text, bars, width: x + 20, format: "Code 39" };
+}
+
+// Code 128 symbol widths, indexed by symbol value (including start/stop).
+const CODE128_WIDTHS = ["212222", "222122", "222221", "121223", "121322", "131222", "122213", "122312", "132212", "221213", "221312", "231212", "112232", "122132", "122231", "113222", "123122", "123221", "223211", "221132", "221231", "213212", "223112", "312131", "311222", "321122", "321221", "312212", "322112", "322211", "212123", "212321", "232121", "111323", "131123", "131321", "112313", "132113", "132311", "211313", "231113", "231311", "112133", "112331", "132131", "113123", "113321", "133121", "313121", "211331", "231131", "213113", "213311", "213131", "311123", "311321", "331121", "312113", "312311", "332111", "314111", "221411", "431111", "111224", "111422", "121124", "121421", "141122", "141221", "112214", "112412", "122114", "122411", "142112", "142211", "241211", "221114", "413111", "241112", "134111", "111242", "121142", "121241", "114212", "124112", "124211", "411212", "421112", "421211", "212141", "214121", "412121", "111143", "111341", "131141", "114113", "114311", "411113", "411311", "113141", "114131", "311141", "411131", "211412", "211214", "211232", "2331112"];
+
+function encodeCode128(text) {
+  if (!text || [...text].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) > 126)) return null;
+  const values = Array.from(text, (char) => char.charCodeAt(0) - 32);
+  const checksum = values.reduce((sum, value, index) => (sum + value * (index + 1)) % 103, 104 % 103);
+  const symbols = [104, ...values, checksum, 106];
+  const bars = [];
+  let x = 20; // Ten-module quiet zone on each side.
+  for (const symbol of symbols) {
+    Array.from(CODE128_WIDTHS[symbol]).forEach((digit, index) => {
+      const width = Number(digit) * 2;
+      if (index % 2 === 0) bars.push({ x, width });
+      x += width;
+    });
+  }
+  return { text, bars, width: x + 20, format: "Code 128" };
+}
+
+export function encodeBarcode(value) {
+  const text = String(value ?? "");
+  return encodeCode39(text) || encodeCode128(text);
 }
 
 function svgMarkup(data) {
@@ -58,10 +82,34 @@ function svgMarkup(data) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${data.width} 80" preserveAspectRatio="none" role="img" aria-label="Barcode ${escapeHtml(data.text)}"><rect width="${data.width}" height="80" fill="#fff"/>${bars}</svg>`;
 }
 
-export default function ProductBarcode({ value, productName = "", price = null }) {
+// One print document for a batch; one label per selected paper page.
+export function printBarcodeBatch(items, labelSize) {
+  const size = SIZES.find(item => item.value === labelSize);
+  const total = items.reduce((sum, item) => sum + Number(item.quantity), 0);
+  if (!size || !items.length || !Number.isInteger(total) || total > 500 || items.some(item => !Number.isInteger(Number(item.quantity)) || Number(item.quantity) < 1 || !(encodeBarcode(item.sku) || encodeBarcode(item.barcode)))) return false;
+  const large = size.w === 297;
+  const labels = items.map(item => {
+    const data = encodeBarcode(item.sku) || encodeBarcode(item.barcode);
+    const title = String(item.product_name || data.text);
+    const font = large ? Math.min(size.h === 105 ? 43 : 62, 720 / Math.max(1, title.length)) : 7;
+    const label = `<section class="sheet"><div class="label">${large ? "" : '<div class="company">GHAZA COMPUTER TR LLC</div>'}<div class="name" style="font-size:${font}pt">${escapeHtml(large ? title.toUpperCase() : title)}</div><div class="barcode" style="width:${large ? Math.min(250, Math.max(135, data.width * .18)) + 'mm' : '100%'}">${svgMarkup(data)}</div><div class="code">${escapeHtml(data.text)}</div>${data.text !== item.sku ? `<div class="sku">SKU: ${escapeHtml(item.sku)}</div>` : ""}</div></section>`;
+    return label.repeat(Number(item.quantity));
+  }).join("");
+  const popup = window.open("", "_blank", "width=900,height=700");
+  if (!popup) return false;
+  popup.document.open();
+  popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Barcode batch — ${total} labels</title><style>
+    @page {size:${size.w}mm ${size.h}mm;margin:0} *{box-sizing:border-box} html,body{margin:0;padding:0;background:white;color:black;font-family:Arial,sans-serif} .sheet{width:${size.w}mm;height:${size.h}mm;padding:${large ? 3 : 1}mm;break-after:page;page-break-after:always;overflow:hidden} .sheet:last-child{break-after:auto;page-break-after:auto} .label{height:100%;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${large ? 4 : .6}mm;padding:${large ? 6 : .5}mm;${large ? 'border:.3mm solid #d1d5db;border-radius:7mm;' : ''}} .name{text-align:center;font-weight:800;overflow-wrap:anywhere;line-height:1.1} .company{font-size:7pt;font-weight:800} .barcode{height:${large ? (size.h === 105 ? 21 : 40) : Math.max(9, Math.min(18,size.h*.43))}mm;flex-shrink:0} .barcode svg{display:block;width:100%;height:100%} .code,.sku{text-align:center;overflow-wrap:anywhere;max-width:100%;font-size:${large ? 17 : 7}pt} </style></head><body>${labels}<script>window.addEventListener('load',function(){window.focus();window.print()});<\/script></body></html>`);
+  popup.document.close();
+  return true;
+}
+
+export default function ProductBarcode({ value, barcodeValue = "", productName = "", price = null }) {
   const [labelSize, setLabelSize] = React.useState("297x105");
   const [quantity, setQuantity] = React.useState("1");
-  const data = encodeBarcode(value);
+  const sku = String(value ?? "");
+  const data = encodeBarcode(sku) || encodeBarcode(barcodeValue);
+  const usesStoredBarcode = Boolean(data && data.text !== sku);
   const size = SIZES.find((item) => item.value === labelSize);
   const large = size.w === 297;
   const title = String(productName || data?.text || "").trim().toUpperCase();
@@ -92,9 +140,11 @@ export default function ProductBarcode({ value, productName = "", price = null }
     const priceNumber = Number(price);
     const priceLabel = price !== null && price !== undefined && String(price).trim() !== "" && Number.isFinite(priceNumber)
       ? `<div class="price">AED ${escapeHtml(priceNumber.toFixed(2))}</div>` : "";
-    const skuLabel = escapeHtml(data.text);
+    const skuLabel = escapeHtml(sku);
+    const printedCode = escapeHtml(data.text);
+    const codeLabel = usesStoredBarcode ? `<div class="sku">${printedCode}</div><div class="sku">SKU: ${skuLabel}</div>` : `<div class="sku">${skuLabel}</div>`;
     const company = "GHAZA COMPUTER TR LLC";
-    const label = large ? `<div class="sheet"><div class="label large"><div class="name">${escapeHtml(title)}</div><div class="barcode">${svgMarkup(data)}</div><div class="sku">${skuLabel}</div></div></div>` : `<div class="label"><div class="company">${company}</div><div class="name">${escapeHtml(productName)}</div><div class="barcode">${svgMarkup(data)}</div><div class="sku">${skuLabel}</div>${priceLabel}</div>`;
+    const label = large ? `<div class="sheet"><div class="label large"><div class="name">${escapeHtml(title)}</div><div class="barcode">${svgMarkup(data)}</div>${codeLabel}</div></div>` : `<div class="label"><div class="company">${company}</div><div class="name">${escapeHtml(productName)}</div><div class="barcode">${svgMarkup(data)}</div>${codeLabel}${priceLabel}</div>`;
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>Print ${qty} barcode labels — ${skuLabel}</title>
       <style>
         @page { size: ${size.w}mm ${size.h}mm; margin: 0; }
@@ -126,7 +176,7 @@ export default function ProductBarcode({ value, productName = "", price = null }
 
   if (!data) return (
     <p className="text-sm text-amber-700 dark:text-amber-300">
-      Barcode cannot be printed: SKU must contain only letters A–Z, numbers, spaces, or Code 39 symbols (- . $ / + %).
+      No scannable barcode is available. The SKU is unchanged; assign a product barcode to print labels.
     </p>
   );
 
@@ -135,8 +185,9 @@ export default function ProductBarcode({ value, productName = "", price = null }
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <div className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white p-3">
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Barcode preview — {data.text}</p>
+          {usesStoredBarcode && <p className="mb-2 break-all text-xs text-slate-600">SKU: {sku} · Using stored product barcode</p>}
           {large && <p className="mb-3 break-words text-center text-xl font-extrabold text-black">{title}</p>}
-          <svg role="img" aria-label={`Code 39 barcode ${data.text}`} viewBox={`0 0 ${data.width} 110`} className={large ? "mx-auto h-24 w-1/2" : "h-24 w-full"} preserveAspectRatio="xMidYMid meet">
+          <svg role="img" aria-label={`${data.format} barcode ${data.text}`} viewBox={`0 0 ${data.width} 110`} className={large ? "mx-auto h-24 w-1/2" : "h-24 w-full"} preserveAspectRatio="xMidYMid meet">
             <rect width={data.width} height="110" fill="white" />
             {data.bars.map(({ x, width }, index) => <rect key={index} x={x} y="10" width={width} height="70" fill="black" />)}
             <text x={data.width / 2} y="101" fill="black" fontSize="15" textAnchor="middle" fontFamily="Arial, sans-serif">{data.text}</text>
