@@ -679,13 +679,13 @@ export default function UserRoleManagementPage() {
       </Tabs>
 
       {userOpen && (
-        <div className="fixed inset-0 z-[80] overflow-y-auto bg-black/60 p-4">
+        <div className="fixed inset-0 z-[80] overflow-y-auto overscroll-contain bg-black/60 p-4">
           <form
             onSubmit={(event) => {
               event.preventDefault();
               userMutation.mutate();
             }}
-            className="mx-auto my-5 w-full max-w-6xl overflow-hidden rounded-2xl bg-background shadow-2xl"
+            className="mx-auto my-5 w-full max-w-[1400px] overflow-hidden rounded-2xl bg-background shadow-2xl"
           >
             <div className="flex items-start justify-between border-b p-5">
               <div>
@@ -708,7 +708,7 @@ export default function UserRoleManagementPage() {
               </Button>
             </div>
 
-            <div className="grid gap-5 p-5 lg:grid-cols-[360px_minmax(0,1fr)]">
+            <div className="grid gap-5 p-5 lg:grid-cols-[minmax(300px,1fr)_minmax(0,1.7fr)]">
               <div className="space-y-4">
                 <h3 className="font-semibold">Account Details</h3>
 
@@ -799,30 +799,6 @@ export default function UserRoleManagementPage() {
                   />
                 </Field>
 
-                <Field label="Role *">
-                  <select
-                    required
-                    className="h-10 w-full rounded-md border bg-background px-3"
-                    value={userForm.role}
-                    onChange={(event) =>
-                      setUserForm((current) => ({
-                        ...current,
-                        role: event.target.value,
-                      }))
-                    }
-                  >
-                    <option value="">Select role</option>
-
-                    {roles
-                      .filter((role) => role.is_active !== false)
-                      .map((role) => (
-                        <option key={role.id} value={role.id}>
-                          {role.name}
-                        </option>
-                      ))}
-                  </select>
-                </Field>
-
                 <Field label="Default Branch">
                   <select
                     className="h-10 w-full rounded-md border bg-background px-3"
@@ -860,135 +836,84 @@ export default function UserRoleManagementPage() {
                 </label>
               </div>
 
-              <div className="min-w-0">
-                <div className="sticky top-0 z-10 bg-background pb-4">
-                  <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <KeyRound className="h-5 w-5 text-blue-600" />
+              <div className="min-w-0 space-y-4">
+                <h3 className="flex items-center gap-2 font-semibold">
+                  <KeyRound className="h-5 w-5 text-amber-500" /> Role &amp; Permissions
+                </h3>
+                <Field label="Role *">
+                  <select
+                    required
+                    className="h-10 w-full rounded-md border bg-background px-3"
+                    value={userForm.role}
+                    onChange={(event) =>
+                      setUserForm((current) => ({
+                        ...current,
+                        role: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">Select role</option>
 
-                        <h3 className="font-semibold">User Permissions</h3>
-                      </div>
+                    {roles
+                      .filter((role) => role.is_active !== false)
+                      .map((role) => (
+                        <option key={role.id} value={role.id}>
+                          {role.name}
+                        </option>
+                      ))}
+                  </select>
+                </Field>
 
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {currentPermissions.length} permission(s) selected
-                        directly for this user.
-                      </p>
-                    </div>
-
-                    <div className="relative w-full md:w-80">
-                      <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-
-                      <Input
-                        className="pl-9"
-                        value={permissionSearch}
-                        onChange={(event) =>
-                          setPermissionSearch(event.target.value)
-                        }
-                        placeholder="Search permissions..."
-                      />
-                    </div>
-                  </div>
-
-                  <div className="mt-3 rounded-xl border border-blue-200 bg-blue-50/60 p-3 text-xs text-blue-700 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-300">
-                    There is one stock system only. Restricted/non-restricted
-                    stock permissions and VAT/non-VAT transaction permissions
-                    have been removed.
-                  </div>
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-500/30 dark:bg-amber-500/10">
+                  <p className="font-semibold text-amber-950 dark:text-amber-200">{currentPermissions.length} permission(s) selected</p>
+                  <p className="mt-1 text-xs text-amber-800 dark:text-amber-200">Permissions are assigned directly to this user. Changing the role does not grant access. Admin accounts retain unrestricted access under the existing policy.</p>
+                  {currentPermissions.some(code => code.includes("*")) && <p className="mt-2 text-xs font-medium">Existing wildcard permissions are retained and may grant access beyond checked items.</p>}
                 </div>
-
-                <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1">
-                  {filteredCatalog.map((group) => (
-                    <section
-                      key={group.module}
-                      className="overflow-hidden rounded-xl border"
-                    >
-                      <div className="border-b bg-muted/30 px-4 py-3">
-                        <h4 className="font-semibold">{group.label}</h4>
-                      </div>
-
-                      <div className="divide-y">
-                        {group.resources.map((resource) => {
-                          const codes = resource.actions.map((action) =>
-                            permissionCode(group, resource, action),
-                          );
-
-                          const allSelected = codes.every((code) =>
-                            currentPermissions.includes(code),
-                          );
-
-                          return (
-                            <div key={resource.resource} className="p-4">
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <div>
-                                  <p className="font-medium">
-                                    {resource.label}
-                                  </p>
-                                  <p className="text-xs text-muted-foreground">
-                                    {resource.resource}
-                                  </p>
-                                </div>
-
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant={allSelected ? "outline" : "default"}
-                                  onClick={() =>
-                                    toggleResource(group, resource)
-                                  }
-                                  className={
-                                    allSelected
-                                      ? ""
-                                      : "bg-amber-400 font-bold !text-slate-950 hover:bg-amber-300 hover:!text-slate-950"
-                                  }
-                                >
-                                  {allSelected ? "Clear" : "Select all"}
-                                </Button>
-                              </div>
-
-                              <div className="mt-3 flex flex-wrap gap-2">
-                                {resource.actions.map((action) => {
-                                  const code = permissionCode(
-                                    group,
-                                    resource,
-                                    action,
-                                  );
-
-                                  const checked =
-                                    currentPermissions.includes(code);
-
-                                  return (
-                                    <label
-                                      key={code}
-                                      className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs ${
-                                        checked
-                                          ? "border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300"
-                                          : "hover:border-amber-300"
-                                      }`}
-                                    >
-                                      <input
-                                        type="checkbox"
-                                        checked={checked}
-                                        onChange={() => togglePermission(code)}
-                                      />
-
-                                      <span>
-                                        {String(action)
-                                          .replace(/_/g, " ")
-                                          .replace(/\b\w/g, (char) =>
-                                            char.toUpperCase(),
-                                          )}
-                                      </span>
-                                    </label>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </section>
-                  ))}
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setUserForm(current => ({...current, permissions: normalizePermissions(editingUser?.permissions || editingUser?.effective_permissions)}))}>Reset permissions</Button>
+                  <Button type="button" variant="outline" size="sm" onClick={() => setUserForm(current => ({...current, permissions: []}))}>Clear all</Button>
+                </div>
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input className="pl-9" value={permissionSearch} onChange={event => setPermissionSearch(event.target.value)} placeholder="Search modules or permissions..." aria-label="Search permissions" />
+                </div>
+                <div className="max-h-[55vh] overflow-auto rounded-lg border">
+                  <table className="w-full min-w-[580px] border-collapse text-sm">
+                    <thead className="sticky top-0 z-10 bg-muted">
+                      <tr>
+                        <th scope="col" className="px-3 py-3 text-left font-semibold">Permission</th>
+                        {["View", "Create", "Edit", "Delete", "All"].map(label => <th scope="col" key={label} className="w-16 px-2 py-3 text-center text-xs font-semibold">{label}</th>)}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredCatalog.map(group => (
+                        <React.Fragment key={group.module}>
+                          <tr className="border-y bg-muted/70"><th colSpan={6} scope="rowgroup" className="px-3 py-2 text-left font-semibold">{group.label}</th></tr>
+                          {group.resources.map(resource => {
+                            const fullResource = catalog.find(item => item.module === group.module)?.resources?.find(item => item.resource === resource.resource) || resource;
+                            const actions = fullResource.actions || [];
+                            const standard = ["view", "create", "edit", "delete"];
+                            const extra = actions.filter(action => !standard.includes(action));
+                            const codes = actions.map(action => permissionCode(group, fullResource, action));
+                            const allSelected = codes.length > 0 && codes.every(code => currentPermissions.includes(code));
+                            const renderCheck = action => {
+                              const code = permissionCode(group, fullResource, action);
+                              return <input type="checkbox" className="h-4 w-4 cursor-pointer accent-amber-500" aria-label={`${group.label} ${resource.label} ${action}`} checked={currentPermissions.includes(code)} onChange={() => togglePermission(code)} />;
+                            };
+                            return <React.Fragment key={resource.resource}>
+                              <tr className="border-b hover:bg-muted/30">
+                                <th scope="row" className="px-3 py-3 text-left font-medium">{resource.label}</th>
+                                {standard.map(action => <td key={action} className="px-2 py-3 text-center">{actions.includes(action) ? renderCheck(action) : <span className="text-muted-foreground" aria-label="Not available">—</span>}</td>)}
+                                <td className="px-2 py-3 text-center"><input type="checkbox" className="h-4 w-4 cursor-pointer accent-amber-500" aria-label={`All ${group.label} ${resource.label} permissions`} checked={allSelected} onChange={() => toggleResource(group, fullResource)} /></td>
+                              </tr>
+                              {extra.length > 0 && <tr className="border-b"><td colSpan={6} className="px-3 pb-3 pt-2"><div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs"><span className="text-muted-foreground">Other actions:</span>{extra.map(action => <label key={action} className="inline-flex cursor-pointer items-center gap-1.5">{renderCheck(action)}<span className="capitalize">{action.replace(/_/g, " ")}</span></label>)}</div></td></tr>}
+                            </React.Fragment>;
+                          })}
+                        </React.Fragment>
+                      ))}
+                      {!filteredCatalog.length && <tr><td colSpan={6} className="p-5 text-center text-muted-foreground">{catalog.length ? "No matching permissions" : "Permission catalog unavailable or loading"}</td></tr>}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             </div>
@@ -1004,7 +929,7 @@ export default function UserRoleManagementPage() {
 
               <Button
                 type="submit"
-                disabled={userMutation.isPending}
+                disabled={userMutation.isPending || !catalog.length}
                 className="min-w-36 bg-amber-400 font-bold !text-slate-950 hover:bg-amber-300 hover:!text-slate-950"
               >
                 {userMutation.isPending

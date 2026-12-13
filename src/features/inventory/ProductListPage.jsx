@@ -258,8 +258,13 @@ export default function ProductListPage() {
   const productData = useMemo(() => {
     const pages = productsQuery.data?.pages || [];
     const results = pages.flatMap((item) => Array.isArray(item) ? item : item?.results || []);
-    return { results, count: pages[0]?.count ?? results.length };
-  }, [productsQuery.data]);
+    // Product IDs are tenant-local, so use a branch-qualified React row key.
+    const keyedResults = results.map((product) => ({
+      ...product,
+      product_row_key: product.resource_key || `${product.source_branch_id || product.branch_id || product.branch || branchId || "unknown"}:${product.id}`,
+    }));
+    return { results: keyedResults, count: pages[0]?.count ?? results.length };
+  }, [productsQuery.data, branchId]);
 
   const productSummary = useMemo(() => {
     const rows = productData.results || [];
@@ -838,6 +843,7 @@ export default function ProductListPage() {
         </div>
 
         <DataTable
+          rowKey="product_row_key"
           columns={columns}
           showAuditColumns={false}
           error={productsQuery.isError ? productsQuery.error : null}

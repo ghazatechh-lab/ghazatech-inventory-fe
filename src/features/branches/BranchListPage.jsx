@@ -77,7 +77,11 @@ export default function BranchListPage() {
             {
               key: "tax_mode",
               header: "VAT Type",
-              cell: (r) => r.tax_mode === "VAT" ? "VAT" : r.tax_mode === "NON_VAT" ? "Non-VAT" : "Consolidated",
+              cell: (r) => (
+                <span className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${r.tax_mode === "VAT" ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200" : "border-slate-300 bg-slate-100 text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"}`}>
+                  {r.tax_mode === "VAT" ? "VAT" : r.tax_mode === "NON_VAT" ? "Non-VAT" : r.tax_mode === "" ? "Consolidated" : "Not available"}
+                </span>
+              ),
             },
             { key: "city", header: "City" },
             { key: "manager", header: "Manager" },

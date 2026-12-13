@@ -143,7 +143,7 @@ export default function BranchFormPage() {
       branch_name: values.branch_name?.trim(),
 
       branch_type: values.branch_type,
-      tax_mode: values.tax_mode,
+      ...(!isEdit ? { tax_mode: values.tax_mode } : {}),
 
       manager: normalizedManager,
 
@@ -367,7 +367,16 @@ export default function BranchFormPage() {
           </div>
 
           <div>
-            <Label htmlFor="branch-tax-mode">Tax classification <span className="text-red-600">*</span></Label>
+            <Label htmlFor="branch-tax-mode">VAT Type {!isEdit && <span className="text-red-600">*</span>}</Label>
+            {isEdit ? (
+              <Input
+                id="branch-tax-mode"
+                value={branchData?.tax_mode === "VAT" ? "VAT" : branchData?.tax_mode === "NON_VAT" ? "Non-VAT" : branchData?.tax_mode === "" ? "Consolidated" : "Not available"}
+                readOnly
+                className="mt-1.5 cursor-default bg-slate-50 !text-slate-900 dark:bg-slate-800 dark:!text-slate-100"
+                data-testid="branch-tax-mode-readonly"
+              />
+            ) : (
             <Select
               value={watch("tax_mode") || undefined}
               onValueChange={(value) => {
@@ -384,9 +393,10 @@ export default function BranchFormPage() {
                 <SelectItem value="NON_VAT">Non-VAT — Non-VAT database</SelectItem>
               </SelectContent>
             </Select>
+            )}
             <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
               {isEdit
-                ? "Tax classification is locked after provisioning."
+                ? "Tax classification is locked after branch creation."
                 : "The system automatically creates an isolated branch schema in the selected database."}
             </p>
             {errors.tax_mode && <p className="mt-1 text-sm text-red-600">{errors.tax_mode.message}</p>}

@@ -19,6 +19,8 @@ import {
 import { toast } from "sonner";
 
 import api, { unwrap } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { hasPermission } from "@/lib/permissions";
 import { useActiveBranchFilter } from "@/hooks/useActiveBranchFilter";
 import { Button } from "@/components/ui/button";
 import RackBalanceSummary from "@/components/inventory/RackBalanceSummary";
@@ -152,7 +154,9 @@ export default function ProductFormPage() {
   const returnTo = requestedReturnTo.startsWith("/sales/invoices")
     ? requestedReturnTo
     : "/inventory/products";
-  const { branchId: branchOverride } = useActiveBranchFilter();
+  const { user } = useAuth();
+  const { branchId: branchOverride, userBranchId, canSwitchBranches } = useActiveBranchFilter();
+  const canCreateRack = hasPermission(user, "inventory.racks.create");
   const fileRef = React.useRef(null);
   const hydratedRef = React.useRef(false);
   const previousBranchRef = React.useRef("");
@@ -260,6 +264,7 @@ export default function ProductFormPage() {
       list(
         await api.get("/brands/", {
           params: { page_size: 500, is_active: true, branch: selectedBranch },
+          ...(selectedBranch ? { headers: { "X-Branch-ID": String(selectedBranch) } } : {}),
         }),
       ),
   });
@@ -269,13 +274,14 @@ export default function ProductFormPage() {
       list(
         await api.get("/categories/", {
           params: { page_size: 500, is_active: true, branch: selectedBranch },
+          ...(selectedBranch ? { headers: { "X-Branch-ID": String(selectedBranch) } } : {}),
         }),
       ),
   });
-  const { data: branches = [], isLoading: branchesLoading } = useQuery({
-    queryKey: ["branches", "product-options"],
+  const { data: branches = [], isLoading: branchesLoading, isError: branchesError } = useQuery({
+    queryKey: ["branches", "product-options", user?.id, userBranchId, canSwitchBranches],
     queryFn: async () =>
-      list(await api.get("/branches/", { params: { page_size: 500 } })),
+      list(await api.get("/branches/selector-options/")),
   });
   const physicalBranches = React.useMemo(
     () =>
@@ -318,108 +324,21 @@ export default function ProductFormPage() {
   });
 
   React.useEffect(() => {
-    if (isEdit || branchesLoading) {
-      return;
+    if (isEdit || branchesLoading || !physicalBranches.length) return;
+    const header = String(branchOverride ?? "");
+    const assigned = String(userBranchId ?? "");
+    const allowed = (id) => physicalBranches.some((item) => String(item.id) === id);
+    const preferred = !canSwitchBranches
+      ? (allowed(assigned) ? assigned : physicalBranches.length === 1 ? String(physicalBranches[0].id) : "")
+      : (allowed(header) ? header : physicalBranches.length === 1 ? String(physicalBranches[0].id) : "");
+    if (!canSwitchBranches || lastAppliedHeaderBranchRef.current !== header || !allowed(String(selectedBranch || ""))) {
+      lastAppliedHeaderBranchRef.current = header;
+      if (preferred && String(selectedBranch || "") !== preferred) {
+        setValue("branch", preferred, { shouldValidate: true });
+      }
     }
-
-    const normalizedHeaderBranch =
-      branchOverride === null ||
-      branchOverride === undefined ||
-      branchOverride === ""
-        ? null
-        : String(branchOverride);
-
-    /*
-     * Apply only when the HEADER selection itself changes.
-     * This prevents a branch-options refetch from overwriting a branch
-     * that the user manually selected inside the product form.
-     */
-    if (lastAppliedHeaderBranchRef.current === normalizedHeaderBranch) {
-      return;
-    }
-
-    lastAppliedHeaderBranchRef.current = normalizedHeaderBranch;
-
-    /*
-     * "All branches" should not force or clear the product form branch.
-     * The user can continue selecting the product branch manually.
-     */
-    if (normalizedHeaderBranch === null) {
-      setValue("branch", "", {
-        shouldDirty: true,
-        shouldTouch: true,
-        shouldValidate: true,
-      });
-      previousBranchRef.current = "";
-      return;
-    }
-
-    const matchingBranch = branches.find(
-      (branch) => String(branch.id) === normalizedHeaderBranch,
-    );
-
-    if (!matchingBranch) {
-      console.warn(
-        "[Product Form] Header branch was not found in product branch options:",
-        {
-          branchOverride,
-          normalizedHeaderBranch,
-          branches,
-        },
-      );
-
-      /*
-       * Allow another attempt when the branch options are refreshed.
-       */
-      lastAppliedHeaderBranchRef.current = undefined;
-      return;
-    }
-
-    if (!["VAT", "NON_VAT"].includes(String(matchingBranch.tax_mode || "").toUpperCase())) {
-      // BR03 is virtual. Product writes must explicitly target BR01 or BR02.
-      setValue("branch", "", {
-        shouldDirty: true,
-        shouldTouch: true,
-        shouldValidate: true,
-      });
-      setValue("supplier", "", {
-        shouldDirty: true,
-        shouldValidate: true,
-      });
-      clearErrors("sku");
-      previousBranchRef.current = "";
-      return;
-    }
-
-    const branchId = String(matchingBranch.id);
-
-    console.log("[Product Form] Applying changed header branch:", {
-      branchOverride,
-      branchId,
-      branchCode: matchingBranch.branch_code,
-      branchName: matchingBranch.branch_name,
-    });
-
-    setValue("branch", branchId, {
-      shouldDirty: true,
-      shouldTouch: true,
-      shouldValidate: true,
-    });
-
-    /*
-     * A rack belongs to a branch. Clear the old rack whenever the header
-     * changes the product branch, then load racks for the new branch.
-     */
-
-    previousBranchRef.current = branchId;
-  }, [
-    isEdit,
-    branchesLoading,
-    branches,
-    branchOverride,
-    setValue,
-    clearErrors,
-  ]);
+  }, [isEdit, branchesLoading, physicalBranches, branchOverride, userBranchId,
+      canSwitchBranches, selectedBranch, setValue]);
   const {
     data: rackResponse = [],
     isLoading: racksLoading,
@@ -428,7 +347,7 @@ export default function ProductFormPage() {
   } = useQuery({
     queryKey: ["racks", "product-options", selectedBranch],
     queryFn: async () => {
-      const response = await api.get("/racks/", {
+      const response = await api.get("/racks/product-options/", {
         params: {
           page_size: 500,
           branch: selectedBranch,
@@ -478,6 +397,7 @@ export default function ProductFormPage() {
   };
 
   const addRack = async () => {
+    if (!canCreateRack) return toast.error("Rack creation permission is required.");
     if (!selectedBranch) {
       toast.error("Select a branch before adding a rack.");
       return;
@@ -495,7 +415,7 @@ export default function ProductFormPage() {
           rack_name: rackForm.rack_name.trim(),
           is_active: true,
         },
-        { skipGlobalErrorToast: true },
+        { skipGlobalErrorToast: true, headers: { "X-Branch-ID": String(selectedBranch) } },
       );
       const created = unwrap(response);
       await refreshRacks();
@@ -668,7 +588,7 @@ export default function ProductFormPage() {
       return;
     }
 
-    if (!hydratedRef.current) {
+    if (isEdit && !hydratedRef.current) {
       previousBranchRef.current = String(selectedBranch);
       return;
     }
@@ -1027,7 +947,10 @@ export default function ProductFormPage() {
           params: { branch: Number(values.branch) },
         });
       } else {
-        await api.post("/products/", formData);
+        await api.post("/products/", formData, {
+          params: { branch: Number(values.branch) },
+          headers: { "X-Branch-ID": String(values.branch) },
+        });
       }
 
       await queryClient.invalidateQueries({ queryKey: ["products"] });
@@ -1237,6 +1160,7 @@ export default function ProductFormPage() {
                   <Label>Target physical branch *</Label>
                   <select
                     value={selectedBranch || ""}
+                    disabled={!canSwitchBranches}
                     onChange={(event) =>
                       setValue("branch", event.target.value, {
                         shouldDirty: true,
@@ -1255,7 +1179,7 @@ export default function ProductFormPage() {
                     ))}
                   </select>
                   <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
-                    Only VAT and NON-VAT physical branches are available.
+                    {branchesError ? "Unable to load your branch options. Refresh or contact your administrator." : !branchesLoading && !physicalBranches.length ? "No active physical branch is assigned. Contact your administrator." : "Only VAT and NON-VAT physical branches are available."}
                     Suppliers, brands, categories and racks load for the selected branch.
                   </p>
                 </div>
@@ -1893,7 +1817,8 @@ export default function ProductFormPage() {
                           </p>
                         </div>
                         <Button type="button" variant="outline" size="sm"
-                          disabled={!selectedBranch}
+                          disabled={!selectedBranch || !canCreateRack}
+                          title={!canCreateRack ? "Rack creation permission is required" : undefined}
                           onClick={() => {
                             setRackTargetVariantIndex(variantIndex);
                             setRackForm({ rack_code: "", rack_name: "" });
@@ -1913,7 +1838,7 @@ export default function ProductFormPage() {
                                 }
                               }}>
                               <SelectTrigger className="h-11 w-full bg-white dark:bg-slate-950/70">
-                                <SelectValue placeholder={!selectedBranch ? "Select branch first" : racksLoading ? "Loading racks..." : "Choose an existing rack"}/>
+                                <SelectValue placeholder={!selectedBranch ? "Select branch first" : racksLoading ? "Loading racks..." : racksError ? "Unable to load racks" : !racks.length ? "No active racks available" : "Choose an existing rack"}/>
                               </SelectTrigger>
                               <SelectContent>
                                 {racks.filter((rack) => !(variant.racks || []).map(String).includes(String(rack.id)))

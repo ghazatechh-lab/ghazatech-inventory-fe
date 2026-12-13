@@ -82,6 +82,19 @@ const numberValue = (value) => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
+const SALARY_CALCULATION_DAYS = 30;
+const roundMoney = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
+const proratedSalary = (monthly, days, basis = SALARY_CALCULATION_DAYS) =>
+  roundMoney(monthly * days / basis);
+const editGrossSalary = (form, row) => {
+  const monthly = numberValue(form.basic_salary) + numberValue(form.allowances);
+  if (row?.salary_type === "ADVANCE") return monthly;
+  return proratedSalary(monthly, numberValue(row?.payable_days ?? 30),
+    numberValue(row?.total_period_days) || SALARY_CALCULATION_DAYS);
+};
+const payableLimit = (employee) => Math.min(SALARY_CALCULATION_DAYS,
+  numberValue(employee.employment_days ?? SALARY_CALCULATION_DAYS));
+
 const emptyAdvance = {
   employee: "",
   period: currentPeriod,
@@ -354,11 +367,11 @@ export default function PayrollPage() {
   );
 
   const selectedTotal = selectedRows.reduce((sum, employee) => {
-    const totalDays = numberValue(employee.total_period_days) || 30;
+    const totalDays = SALARY_CALCULATION_DAYS;
     const days = numberValue(
       payableDays[employee.id] ?? employee.suggested_payable_days,
     );
-    const gross = numberValue(employee.gross_salary) * (days / totalDays);
+    const gross = proratedSalary(numberValue(employee.gross_salary), days, totalDays);
 
     const loanDeduction = numberValue(
       employee.loan_deduction_preview ??
@@ -731,6 +744,16 @@ export default function PayrollPage() {
       return;
     }
 
+    const invalidDays = selectedRows.find((employee) => {
+      const raw = payableDays[employee.id] ?? employee.suggested_payable_days;
+      const days = Number(raw);
+      return raw == null || String(raw).trim() === "" || !Number.isFinite(days) ||
+        days < 0 || days > payableLimit(employee) || Math.abs(days * 100 - Math.round(days * 100)) > 1e-8;
+    });
+    if (invalidDays) {
+      toast.error(`Payable days for ${invalidDays.full_name} must be between 0 and ${payableLimit(invalidDays)} (up to 2 decimal places).`);
+      return;
+    }
     generateMutation.mutate();
   };
 
@@ -868,7 +891,7 @@ export default function PayrollPage() {
       return;
     }
 
-    if (deductions > basicSalary + allowances) {
+    if (deductions > editGrossSalary(editPayrollForm, editingPayroll)) {
       toast.error("Deductions cannot exceed gross salary.");
       return;
     }
@@ -1908,12 +1931,12 @@ export default function PayrollPage() {
 
               <div>
                 <Label>Calculated Gross Salary</Label>
+                {editingPayroll.salary_type !== "ADVANCE" && (
+                  <p className="mt-1 text-xs text-muted-foreground">{editingPayroll.payable_days ?? 30} payable days / {editingPayroll.total_period_days ?? 30} calculation days</p>
+                )}
                 <Input
                   className="mt-2"
-                  value={(
-                    numberValue(editPayrollForm.basic_salary) +
-                    numberValue(editPayrollForm.allowances)
-                  ).toFixed(2)}
+                  value={editGrossSalary(editPayrollForm, editingPayroll).toFixed(2)}
                   disabled
                 />
               </div>
@@ -1939,8 +1962,7 @@ export default function PayrollPage() {
                     <CurrencyText
                       value={Math.max(
                         0,
-                        numberValue(editPayrollForm.basic_salary) +
-                          numberValue(editPayrollForm.allowances) -
+                        editGrossSalary(editPayrollForm, editingPayroll) -
                           numberValue(editPayrollForm.deductions) -
                           numberValue(editingPayroll.advance_deduction) -
                           numberValue(editingPayroll.loan_deduction),
@@ -2229,7 +2251,7 @@ export default function PayrollPage() {
                     <div className="payroll-eligible-grid payroll-eligible-heading border-b bg-muted/35 px-4 py-3 text-[11px] font-semibold text-muted-foreground">
                       <div />
                       <div>Employee</div>
-                      <div>Payable Days</div>
+                      <div>Payable Days (30-day basis)</div>
                       <div className="text-right">Advance Deduction</div>
                       <div className="text-right">Loan Deduction</div>
                       <div className="text-right">Remaining Payroll</div>
@@ -2242,15 +2264,13 @@ export default function PayrollPage() {
                         </p>
                       ) : filteredEligibleEmployees.length ? (
                         filteredEligibleEmployees.map((employee) => {
-                          const totalDays =
-                            numberValue(employee.total_period_days) || 30;
+                          const totalDays = SALARY_CALCULATION_DAYS;
                           const days = numberValue(
                             payableDays[employee.id] ??
                               employee.suggested_payable_days,
                           );
                           const gross =
-                            numberValue(employee.gross_salary) *
-                            (days / totalDays);
+                            proratedSalary(numberValue(employee.gross_salary), days, totalDays);
                           const loanDeduction = numberValue(
                             employee.loan_deduction_preview ??
                               employee.loan_deduction ??
@@ -2316,6 +2336,9 @@ export default function PayrollPage() {
                                 <Input
                                   type="number"
                                   aria-label={`Payable days for ${employee.full_name}`}
+                                  min={0}
+                                  max={payableLimit(employee)}
+                                  step="0.01"
                                   className="h-10 w-full min-w-0 text-center tabular-nums"
                                   value={
                                     payableDays[employee.id] ??
