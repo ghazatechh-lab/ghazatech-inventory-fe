@@ -1,0 +1,90 @@
+/* Only the scanner route expands its parent frame; other modules are unchanged. */
+.app-page-frame:has(> [data-stock-module="barcode-scanner"]) {
+  width: 100%;
+  max-width: none !important;
+  min-width: 0;
+  margin-inline: 0 !important;
+}
+
+[data-stock-module="barcode-scanner"] {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+}
+
+.barcode-scanner-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.barcode-scanner-form {
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+
+.barcode-scanner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.barcode-scanner-actions > button {
+  height: 2.25rem;
+}
+
+/* Use the card's actual available width, including sidebar changes. The
+   camera dialog is not inside this container and keeps its fixed positioning. */
+.barcode-scanner-card {
+  container: barcode-result / inline-size;
+  min-width: 0;
+}
+
+.barcode-scanner-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.barcode-scanner-details > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.barcode-rack-quantity {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 42%;
+  overflow-wrap: anywhere;
+}
+
+@container barcode-result (min-width: 38rem) {
+  .barcode-scanner-details {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+  .barcode-scanner-racks {
+    grid-column: 1 / -1;
+  }
+}
+
+@container barcode-result (min-width: 62rem) {
+  .barcode-scanner-details {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1.05fr);
+  }
+  .barcode-scanner-racks {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .barcode-scanner-actions {
+    width: 100%;
+  }
+  .barcode-scanner-actions > button {
+    flex: 1 1 auto;
+  }
+}

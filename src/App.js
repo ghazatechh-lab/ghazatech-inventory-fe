@@ -40,6 +40,7 @@ import BranchDetailPage from "@/features/branches/BranchDetailPage";
 import CategoryListPage from "@/features/inventory/CategoryListPage";
 import BrandListPage from "@/features/inventory/BrandListPage";
 import BarcodePrintPage from "@/features/inventory/BarcodePrintPage";
+import BarcodeScannerPage from "@/features/inventory/BarcodeScannerPage";
 import ProductListPage from "@/features/inventory/ProductListPage";
 import ProductFormPage from "@/features/inventory/ProductFormPage";
 import ProductDetailPage from "@/features/inventory/ProductDetailPage";
@@ -363,6 +364,7 @@ export default function App() {
 
               <Route path="/inventory/products" element={<ProductListPage />} />
               <Route path="/inventory/barcodes" element={<BarcodePrintPage />} />
+              <Route path="/inventory/barcode-scanner" element={<BarcodeScannerPage />} />
 
               <Route
                 path="/inventory/products/new"

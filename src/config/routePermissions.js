@@ -12,6 +12,7 @@ const rules = [
   [/^\/branches(\/|$)/, "settings.branches.view"],
 
   // Inventory
+  [/^\/inventory\/barcode-scanner(\/|$)/, "inventory.barcode_scanner.view"],
   [/^\/inventory\/barcodes(\/|$)/, "inventory.products.view"],
   [/^\/inventory\/categories\/new(\/|$)/, "inventory.categories.create"],
   [/^\/inventory\/categories\/[^/]+\/edit(\/|$)/, "inventory.categories.edit"],

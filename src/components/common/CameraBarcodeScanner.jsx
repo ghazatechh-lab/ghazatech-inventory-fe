@@ -3,7 +3,7 @@ import { Camera, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 /** Camera barcode reader for browsers implementing the native BarcodeDetector API. */
-export default function CameraBarcodeScanner({ onScan, disabled = false }) {
+export default function CameraBarcodeScanner({ onScan, disabled = false, preserveWhitespace = false }) {
   const [open, setOpen] = React.useState(false);
   const [error, setError] = React.useState("");
   const onScanRef = React.useRef(onScan);
@@ -55,8 +55,10 @@ export default function CameraBarcodeScanner({ onScan, disabled = false }) {
           try {
             if (video.readyState >= 2) {
               const matches = await detector.detect(video);
-              const code = String(matches?.[0]?.rawValue || "").trim();
-              if (code && code !== lastReadRef.current) {
+              if (cancelled || !activeRef.current) return;
+              const raw = String(matches?.[0]?.rawValue || "");
+              const code = preserveWhitespace ? raw : raw.trim();
+              if (code.trim() && code !== lastReadRef.current) {
                 lastReadRef.current = code;
                 stop();
                 setOpen(false);
@@ -77,7 +79,7 @@ export default function CameraBarcodeScanner({ onScan, disabled = false }) {
     };
     start();
     return () => { cancelled = true; stop(); };
-  }, [open]);
+  }, [open, preserveWhitespace]);
 
   return (
     <>
