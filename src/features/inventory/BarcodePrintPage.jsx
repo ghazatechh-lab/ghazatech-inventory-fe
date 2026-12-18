@@ -4,7 +4,7 @@ import { Barcode, Printer, Search, Trash2 } from "lucide-react";
 import api, { unwrap } from "@/lib/api";
 import { useActiveBranchFilter } from "@/hooks/useActiveBranchFilter";
 import { useDebouncedValue } from "@/hooks/useDebounce";
-import { SIZES, encodeBarcode, printBarcodeBatch } from "@/components/common/ProductBarcode";
+import { SIZES, encodeProductLabel, printBarcodeBatch } from "@/components/common/ProductBarcode";
 import { toast } from "sonner";
 
 const keyFor = (p, branch) => p.resource_key || `${p.source_branch_id || p.branch_id || p.branch?.id || p.branch || branch || 'unknown'}:${p.id}`;
@@ -27,7 +27,7 @@ function BarcodeWorkspace({ branchId, isAllBranches }) {
   });
   const rows = Array.isArray(query.data) ? query.data : query.data?.results || [];
   const count = query.data?.count ?? rows.length;
-  const printable = p => Boolean(encodeBarcode(p.sku) || encodeBarcode(p.barcode));
+  const printable = p => Boolean(encodeProductLabel(p.sku, p.barcode));
   const eligible = rows.filter(printable);
   const entries = Object.values(selected);
   const total = entries.reduce((n,p)=>n+Number(p.quantity || 0),0);
@@ -45,7 +45,7 @@ function BarcodeWorkspace({ branchId, isAllBranches }) {
       <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="font-bold">Product catalogue</h2><p className="text-sm text-muted-foreground">Selections stay in the print queue across searches and pages.</p></div><label className="flex flex-col gap-1 text-sm">Label size<select className={control} value={size} onChange={e=>setSize(e.target.value)}>{SIZES.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}</select></label></div>
       <div className="flex flex-wrap items-center gap-3"><div className="relative min-w-[200px] flex-1"><Search className="absolute left-3 top-3 text-muted-foreground" size={16}/><input aria-label="Search products" className={`${control} w-full pl-9`} value={search} onChange={e=>{setSearch(e.target.value);setPage(1);}} placeholder="Search name, SKU or barcode"/></div><button className={action} disabled={!eligible.length} onClick={togglePage}>{allChecked?'Deselect page':'Select all on page'}</button></div>
       {query.isError && <div role="alert" className="text-red-600">Unable to load products. <button onClick={()=>query.refetch()} className="underline">Retry</button></div>}
-      <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-muted/50 text-muted-foreground"><tr>{['Select','Product','SKU','Branch','Barcode'].map(h=><th className="p-3" key={h}>{h}</th>)}</tr></thead><tbody>{rows.map(p=>{const k=keyFor(p,branchId);return <tr key={k} className="border-b border-border"><td className="p-3"><input type="checkbox" aria-label={`Select ${p.product_name}`} disabled={!printable(p)} checked={Boolean(selected[k])} onChange={e=>toggle(p,e.target.checked)}/></td><td className="p-3 font-medium">{p.product_name}</td><td className="p-3">{p.sku}</td><td className="p-3">{p.branch_code || p.branch_name || p.source_branch_name || '—'}</td><td className="p-3">{(encodeBarcode(p.sku)||encodeBarcode(p.barcode))?.text || 'Not printable'}</td></tr>})}</tbody></table></div>
+      <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-muted/50 text-muted-foreground"><tr>{['Select','Product','SKU','Branch','Barcode'].map(h=><th className="p-3" key={h}>{h}</th>)}</tr></thead><tbody>{rows.map(p=>{const k=keyFor(p,branchId);return <tr key={k} className="border-b border-border"><td className="p-3"><input type="checkbox" aria-label={`Select ${p.product_name}`} disabled={!printable(p)} checked={Boolean(selected[k])} onChange={e=>toggle(p,e.target.checked)}/></td><td className="p-3 font-medium">{p.product_name}</td><td className="p-3">{p.sku}</td><td className="p-3">{p.branch_code || p.branch_name || p.source_branch_name || '—'}</td><td className="p-3">{encodeProductLabel(p.sku, p.barcode)?.text || 'Not printable'}</td></tr>})}</tbody></table></div>
       {!rows.length && <p className="py-5 text-center text-muted-foreground">{query.isFetching?'Loading products…':'No products found'}</p>}
       <div className="flex items-center justify-between gap-2 text-sm"><span>{count} matching products</span><div className="flex items-center gap-2"><button className={action} disabled={page===1 || query.isFetching} onClick={()=>setPage(p=>p-1)}>Previous</button><span>{page}</span><button className={action} disabled={query.isFetching || (!query.data?.next && page*20>=count)} onClick={()=>setPage(p=>p+1)}>Next</button></div></div>
     </section>

@@ -270,7 +270,7 @@ export default function ProductDetailPage() {
                 value={product.barcode}
               />
             )}
-            {product.sku && (
+            {(product.sku || product.barcode) && (
               <div className="md:col-span-2 lg:col-span-3">
                 <ProductBarcode value={product.sku} barcodeValue={product.barcode} productName={product.product_name || product.name} price={product.selling_price ?? product.retail_price ?? product.price} />
               </div>
