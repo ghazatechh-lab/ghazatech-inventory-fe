@@ -369,7 +369,7 @@ export default function RecoveryCentrePage() {
               ) : null}
               {canPermanentDelete ? (
                 <Button type="button" variant="destructive" disabled={!selectedIds.length || bulkDeleteMutation.isPending} onClick={() => {
-                  if (window.confirm("Permanently delete the selected records? This action cannot be undone.")) bulkDeleteMutation.mutate();
+                  if (window.confirm("Permanently delete the selected records? Any selected product and its stock balances, rack allocations, variants, stock movements and adjustments will be deleted. This action cannot be undone.")) bulkDeleteMutation.mutate();
                 }}>
                   <Trash2 className="mr-2 h-4 w-4" /> Delete Selected Permanently
                 </Button>
@@ -502,6 +502,11 @@ export default function RecoveryCentrePage() {
               <p className="mt-2 text-sm text-muted-foreground">
                 {confirmArchive ? "Permanently archive " : "Permanently delete "}<strong>{deleteRecord.reference || deleteRecord.record_name}</strong>? This action cannot be undone from Recovery Centre.
               </p>
+              {!confirmArchive && deleteRecord.module === "inventory" && deleteRecord.model_name === "product" && (
+                <p className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">
+                  This removes the product, all quantities (including remaining stock), rack allocations, variants, stock movements and stock adjustments. Inventory history and valuation records for this product will be lost. Sales, purchase, shipment and transfer records remain protected.
+                </p>
+              )}
               {deleteError && !confirmArchive && (
                 <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">
                   {deleteError.message}
