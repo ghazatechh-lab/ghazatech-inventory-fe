@@ -509,7 +509,7 @@ export default function RecoveryCentrePage() {
               )}
               {confirmArchive && (
                 <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-                  This removes the product from Deleted Items and prevents restoration. The hidden product record, SKU, barcode and transaction history remain in the database. Stock must be zero.
+                  This removes the product from Deleted Items and prevents restoration. The hidden product and its transaction history stay in the database. You can create a new product using the same SKU and barcode. Stock must be zero.
                 </p>
               )}
             </div>
