@@ -483,8 +483,8 @@ export default function RecoveryCentrePage() {
       ) : null}
 
       {previewRecord ? (
-        <div className="fixed inset-0 z-[100] grid place-items-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-3xl overflow-hidden rounded-[22px] border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-950">
+        <div data-modal-scroll-lock className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto overscroll-contain bg-slate-950/60 p-4 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" aria-label="Deleted Record Preview" className="w-full max-w-3xl max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-[22px] border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-950">
             <div className="border-b border-slate-200 px-6 py-5 dark:border-white/10"><p className="text-xs font-extrabold uppercase tracking-[0.14em] text-sky-600 dark:text-sky-300">Deleted Record Preview</p><h2 className="mt-1 text-xl font-black">{previewRecord.record_name || previewRecord.reference}</h2><p className="mt-1 text-sm text-muted-foreground">Review stored deletion information before restoring.</p></div>
             <div className="grid gap-3 p-6 sm:grid-cols-2"><PreviewField label="Reference" value={previewRecord.reference} /><PreviewField label="Module" value={moduleLabel(previewRecord.module)} /><PreviewField label="Deleted By" value={previewRecord.deleted_by_name} /><PreviewField label="Deleted At" value={previewRecord.deleted_at ? new Date(previewRecord.deleted_at).toLocaleString() : "—"} /><PreviewField label="Reason" value={previewRecord.deletion_reason} /><PreviewField label="Branch" value={previewRecord.branch_name} /></div>
             <div className="px-6 pb-6"><div className="max-h-56 overflow-auto rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs dark:border-white/10 dark:bg-white/[0.03]"><pre className="whitespace-pre-wrap break-words">{JSON.stringify(previewRecord.snapshot || {}, null, 2)}</pre></div></div>
@@ -494,8 +494,8 @@ export default function RecoveryCentrePage() {
       ) : null}
 
       {deleteRecord ? (
-        <div className="fixed inset-0 z-[110] grid place-items-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg overflow-hidden rounded-[22px] border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-950" role="dialog" aria-modal="true" aria-labelledby="recovery-delete-title">
+        <div data-modal-scroll-lock className="fixed inset-0 z-[110] grid place-items-center overflow-y-auto overscroll-contain bg-slate-950/60 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-[22px] border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-950" role="dialog" aria-modal="true" aria-labelledby="recovery-delete-title">
             <div className="p-6">
               <div className="grid h-12 w-12 place-items-center rounded-xl bg-red-50 text-red-600 dark:bg-red-500/10"><LockKeyhole className="h-5 w-5" /></div>
               <h2 id="recovery-delete-title" className="mt-4 text-xl font-black">{confirmArchive ? "Permanent Archive" : "Permanent Delete"}</h2>

@@ -68,3 +68,53 @@ aside[data-app-sidebar="true"] nav {
 .app-page-frame > * > * {
   min-width: 0;
 }
+
+/* -------------------------------------------------------------------------- */
+/* Modal scroll isolation                                                      */
+/* -------------------------------------------------------------------------- */
+/*
+ * AppLayout scrolls its own <main>, not document.body. Radix normally locks
+ * only the document; legacy, inline dialogs also need to lock the workspace.
+ * Derive the lock from the actual mounted backdrops so nested dialogs and
+ * route changes cannot leave a stale lock or prematurely unlock the page.
+ *
+ * New custom backdrops can opt in with data-modal-scroll-lock. Existing
+ * fixed, dimmed backdrops are covered without editing every feature page.
+ * The ordinary Radix Popover role="dialog" is deliberately not sufficient:
+ * opening a non-modal dropdown or popover must not freeze the page.
+ */
+html:has(:is(
+  [data-modal-scroll-lock],
+  [role="dialog"][aria-modal="true"],
+  [role="alertdialog"],
+  .hrms-modal-backdrop,
+  .fixed.inset-0:is([class*="bg-black/"], [class*="bg-slate-950/"])
+):not([data-state="closed"], [hidden], [hidden] *, .hidden, .pointer-events-none)) {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+
+html:has(:is(
+  [data-modal-scroll-lock],
+  [role="dialog"][aria-modal="true"],
+  [role="alertdialog"],
+  .hrms-modal-backdrop,
+  .fixed.inset-0:is([class*="bg-black/"], [class*="bg-slate-950/"])
+):not([data-state="closed"], [hidden], [hidden] *, .hidden, .pointer-events-none))
+:is(body, .app-content-shell > main, .sidebar-desktop-shell nav) {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+
+/* An internally scrollable dialog keeps its normal overflow and prevents
+ * wheel/touch scroll chaining to the background at either end. */
+:is(
+  [data-modal-scroll-lock],
+  [role="dialog"][aria-modal="true"],
+  [role="alertdialog"],
+  .hrms-modal-backdrop,
+  .hrms-modal-panel,
+  .fixed.inset-0:is([class*="bg-black/"], [class*="bg-slate-950/"])
+) {
+  overscroll-behavior: contain;
+}
