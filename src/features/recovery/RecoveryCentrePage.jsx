@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import {
   Download,
   Eye,
@@ -109,6 +109,8 @@ export default function RecoveryCentrePage() {
   const [selectedIds, setSelectedIds] = React.useState([]);
   const [previewRecord, setPreviewRecord] = React.useState(null);
   const [deleteRecord, setDeleteRecord] = React.useState(null);
+  const [deleteError, setDeleteError] = React.useState(null);
+  const [confirmArchive, setConfirmArchive] = React.useState(false);
 
   const canRestore = isAdmin(user) || hasPermission(user, "settings.recovery.restore");
   const canPermanentDelete =
@@ -180,10 +182,28 @@ export default function RecoveryCentrePage() {
     onSuccess: async (_response, record) => {
       toast.success("Record permanently deleted.");
       setDeleteRecord(null);
+      setDeleteError(null);
       await refresh(isEmployeeRecovery(record));
     },
-    onError: (error) =>
-      toast.error(errorMessage(error, "Unable to permanently delete record.")),
+    onError: (error) => {
+      const details = getApiErrorDetails(error);
+      setDeleteError({ message: details.message || "Unable to permanently delete record.", protectedProduct: details.code === "protected_product" });
+    },
+  });
+
+  const archiveMutation = useMutation({
+    mutationFn: async (record) => api.post(`/recovery/records/${record.id}/permanent-archive/`, { confirm: true }),
+    onSuccess: async () => {
+      toast.success("Product permanently archived. Transaction history retained.");
+      setDeleteRecord(null);
+      setDeleteError(null);
+      setConfirmArchive(false);
+      await refresh();
+    },
+    onError: (error) => {
+      setConfirmArchive(false);
+      setDeleteError({ message: errorMessage(error, "Unable to permanently archive product."), protectedProduct: false });
+    },
   });
 
   const bulkRestoreMutation = useMutation({
@@ -391,7 +411,7 @@ export default function RecoveryCentrePage() {
                       <td className="px-5 py-4"><div className="flex justify-end gap-2">
                         <Button type="button" size="sm" variant="outline" onClick={() => setPreviewRecord(record)}><Eye className="mr-1.5 h-3.5 w-3.5" />Preview</Button>
                         {canRestore ? <Button type="button" size="sm" className={primaryButton} disabled={restoreMutation.isPending} onClick={() => restoreMutation.mutate(record)}><RefreshCcw className="mr-1.5 h-3.5 w-3.5 text-slate-950" />Restore</Button> : null}
-                        {canPermanentDelete ? <Button type="button" size="sm" variant="destructive" onClick={() => setDeleteRecord(record)}><Trash2 className="mr-1.5 h-3.5 w-3.5" />Delete</Button> : null}
+                        {canPermanentDelete ? <Button type="button" size="sm" variant="destructive" onClick={() => { setDeleteError(null); setConfirmArchive(false); setDeleteRecord(record); }}><Trash2 className="mr-1.5 h-3.5 w-3.5" />Delete</Button> : null}
                       </div></td>
                     </tr>
                   ))
@@ -406,14 +426,14 @@ export default function RecoveryCentrePage() {
 
       {tab === "activity" ? (
         <div className="grid gap-5 xl:grid-cols-[1.3fr_1fr]">
-          <SectionCard title="Recovery Activity Timeline" subtitle="Restore and permanent-delete history">
+          <SectionCard title="Recovery Activity Timeline" subtitle="Restore, permanent-delete and archive history">
             <div className="p-5">
               {activityQuery.isLoading ? <p className="text-sm text-muted-foreground">Loading recovery activity...</p> : activities.length ? (
                 <div className="relative border-l-2 border-slate-200 pl-6 dark:border-white/10">
                   {activities.map((record) => (
                     <div key={record.id} className="relative pb-6 last:pb-0">
                       <span className="absolute -left-[31px] top-1 h-3 w-3 rounded-full border-2 border-white bg-amber-400 shadow dark:border-slate-950" />
-                      <p className="text-sm font-bold">{record.reference || record.record_name} · {record.status === "RESTORED" ? "Restored" : "Permanently Deleted"}</p>
+                      <p className="text-sm font-bold">{record.reference || record.record_name} · {record.status === "RESTORED" ? "Restored" : record.status === "PERMANENTLY_ARCHIVED" ? "Permanently Archived" : "Permanently Deleted"}</p>
                       <p className="mt-1 text-xs leading-5 text-muted-foreground">{record.status === "RESTORED" ? `${record.restored_by_name || "System"} · ${record.restored_at ? new Date(record.restored_at).toLocaleString() : ""}` : `${record.permanent_deleted_by_name || "System"} · ${record.permanently_deleted_at ? new Date(record.permanently_deleted_at).toLocaleString() : ""}`}</p>
                     </div>
                   ))}
@@ -438,7 +458,7 @@ export default function RecoveryCentrePage() {
               <SettingNumber label="Default recovery period" description="Days deleted records remain recoverable" value={settings.default_retention_days} disabled={!canEditSettings} onChange={(value) => updateSettings.mutate({ default_retention_days: Number(value) })} />
               <SettingNumber label="Finance records" description="Longer retention for finance data" value={settings.finance_retention_days} disabled={!canEditSettings} onChange={(value) => updateSettings.mutate({ finance_retention_days: Number(value) })} />
               <SettingNumber label="Employee records" description="Longer retention for HRMS data" value={settings.hrms_retention_days} disabled={!canEditSettings} onChange={(value) => updateSettings.mutate({ hrms_retention_days: Number(value) })} />
-              <SettingToggle label="Auto cleanup after expiry" description="Permanently delete eligible expired records automatically" checked={Boolean(settings.auto_cleanup)} disabled={!canEditSettings} onChange={(checked) => updateSettings.mutate({ auto_cleanup: checked })} />
+              <SettingToggle label="Auto cleanup after expiry" description="Permanently delete eligible expired records automatically (products require manual review)" checked={Boolean(settings.auto_cleanup)} disabled={!canEditSettings} onChange={(checked) => updateSettings.mutate({ auto_cleanup: checked })} />
               <SettingToggle label="Require deletion reason" description="Require a reason before a supported record is deleted" checked={Boolean(settings.require_deletion_reason)} disabled={!canEditSettings} onChange={(checked) => updateSettings.mutate({ require_deletion_reason: checked })} />
             </div>
           </SectionCard>
@@ -457,7 +477,7 @@ export default function RecoveryCentrePage() {
       {tab === "permissions" ? (
         <SectionCard title="Recovery Centre Permissions" subtitle="Configure these permissions from Users, Roles & Permissions">
           <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-sm"><thead className="border-b border-slate-200 bg-[#f6f9fc] text-left text-[11px] font-extrabold uppercase tracking-[0.06em] text-slate-500 dark:border-white/10 dark:bg-white/[0.03]"><tr><th className="px-5 py-3.5">Permission</th><th className="px-5 py-3.5">Purpose</th></tr></thead><tbody>
-            {["settings.recovery.view|View deleted records and activity", "settings.recovery.restore|Restore recoverable records", "settings.recovery.permanent_delete|Permanently delete eligible records", "settings.recovery.edit|Change retention and protection settings", "settings.recovery.export|Export the recovery log"].map((item) => { const [code, description] = item.split("|"); return <tr key={code} className="border-b border-slate-100 last:border-0 dark:border-white/10"><td className="px-5 py-4 font-mono text-xs font-semibold">{code}</td><td className="px-5 py-4">{description}</td></tr>; })}
+            {["settings.recovery.view|View deleted records and activity", "settings.recovery.restore|Restore recoverable records", "settings.recovery.permanent_delete|Permanently delete eligible records or archive protected products", "settings.recovery.edit|Change retention and protection settings", "settings.recovery.export|Export the recovery log"].map((item) => { const [code, description] = item.split("|"); return <tr key={code} className="border-b border-slate-100 last:border-0 dark:border-white/10"><td className="px-5 py-4 font-mono text-xs font-semibold">{code}</td><td className="px-5 py-4">{description}</td></tr>; })}
           </tbody></table></div>
         </SectionCard>
       ) : null}
@@ -474,7 +494,37 @@ export default function RecoveryCentrePage() {
       ) : null}
 
       {deleteRecord ? (
-        <div className="fixed inset-0 z-[110] grid place-items-center bg-slate-950/60 p-4 backdrop-blur-sm"><div className="w-full max-w-lg overflow-hidden rounded-[22px] border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-950"><div className="p-6"><div className="grid h-12 w-12 place-items-center rounded-xl bg-red-50 text-red-600 dark:bg-red-500/10"><LockKeyhole className="h-5 w-5" /></div><h2 className="mt-4 text-xl font-black">Permanent Delete</h2><p className="mt-2 text-sm text-muted-foreground">Permanently delete <strong>{deleteRecord.reference || deleteRecord.record_name}</strong>? This action cannot be undone.</p></div><div className="flex justify-end gap-2 border-t border-slate-200 px-6 py-4 dark:border-white/10"><Button type="button" variant="outline" onClick={() => setDeleteRecord(null)}>Cancel</Button><Button type="button" variant="destructive" disabled={deleteMutation.isPending} onClick={() => deleteMutation.mutate(deleteRecord)}><Trash2 className="mr-2 h-4 w-4" />Delete Permanently</Button></div></div></div>
+        <div className="fixed inset-0 z-[110] grid place-items-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg overflow-hidden rounded-[22px] border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-950" role="dialog" aria-modal="true" aria-labelledby="recovery-delete-title">
+            <div className="p-6">
+              <div className="grid h-12 w-12 place-items-center rounded-xl bg-red-50 text-red-600 dark:bg-red-500/10"><LockKeyhole className="h-5 w-5" /></div>
+              <h2 id="recovery-delete-title" className="mt-4 text-xl font-black">{confirmArchive ? "Permanent Archive" : "Permanent Delete"}</h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {confirmArchive ? "Permanently archive " : "Permanently delete "}<strong>{deleteRecord.reference || deleteRecord.record_name}</strong>? This action cannot be undone from Recovery Centre.
+              </p>
+              {deleteError && !confirmArchive && (
+                <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">
+                  {deleteError.message}
+                </div>
+              )}
+              {confirmArchive && (
+                <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+                  This removes the product from Deleted Items and prevents restoration. The hidden product record, SKU, barcode and transaction history remain in the database. Stock must be zero.
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-6 py-4 dark:border-white/10">
+              <Button type="button" variant="outline" disabled={deleteMutation.isPending || archiveMutation.isPending} onClick={() => { setDeleteRecord(null); setDeleteError(null); setConfirmArchive(false); }}>Cancel</Button>
+              {confirmArchive ? (
+                <Button type="button" variant="destructive" disabled={archiveMutation.isPending} onClick={() => archiveMutation.mutate(deleteRecord)}>Confirm Permanent Archive</Button>
+              ) : deleteError?.protectedProduct ? (
+                <Button type="button" className={primaryButton} onClick={() => setConfirmArchive(true)}>Archive Permanently</Button>
+              ) : (
+                <Button type="button" variant="destructive" disabled={deleteMutation.isPending} onClick={() => { setDeleteError(null); deleteMutation.mutate(deleteRecord); }}><Trash2 className="mr-2 h-4 w-4" />Delete Permanently</Button>
+              )}
+            </div>
+          </div>
+        </div>
       ) : null}
     </div>
   );
