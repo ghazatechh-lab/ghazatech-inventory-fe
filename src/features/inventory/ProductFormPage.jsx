@@ -281,7 +281,7 @@ export default function ProductFormPage() {
   const { data: branches = [], isLoading: branchesLoading, isError: branchesError } = useQuery({
     queryKey: ["branches", "product-options", user?.id, userBranchId, canSwitchBranches],
     queryFn: async () =>
-      list(await api.get("/branches/selector-options/")),
+      list(await api.get("/products/form-branches/")),
   });
   const physicalBranches = React.useMemo(
     () =>
@@ -305,10 +305,10 @@ export default function ProductFormPage() {
   );
 
   const { data: suppliers = [], isLoading: suppliersLoading } = useQuery({
-    queryKey: ["suppliers", "product-options", selectedBranch],
+    queryKey: ["suppliers", "product-options", selectedBranch, user?.id],
     queryFn: async () =>
       list(
-        await api.get("/suppliers/", {
+        await api.get("/products/supplier-options/", {
           params: {
             page_size: 1000,
             branch: selectedBranch,
