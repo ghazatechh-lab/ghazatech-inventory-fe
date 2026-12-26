@@ -443,7 +443,15 @@ export default function ProductListPage() {
       key: "condition",
       header: "Condition",
       cell: (product) => (
-        <span className="inline-flex rounded-full border border-slate-300 bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-800 dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
+        <span className={
+          /* product-condition-colors */
+          "inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold " +
+          (({
+            NEW: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-300",
+            USED: "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300",
+            REFURBISHED: "border-slate-300 bg-slate-100 text-slate-800 dark:border-white/10 dark:bg-white/5 dark:text-slate-200",
+          })[String(product.condition || "").trim().toUpperCase()] || "border-slate-300 bg-slate-100 text-slate-800 dark:border-white/10 dark:bg-white/5 dark:text-slate-200")
+        }>
           {({ NEW: "New", USED: "Used", REFURBISHED: "Refurbished" })[product.condition] || product.condition || "—"}
         </span>
       ),
